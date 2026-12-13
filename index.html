@@ -15,7 +15,7 @@ button{cursor:pointer}button.on{background:var(--ac);color:#fff}
 #tm{font-variant-numeric:tabular-nums;color:var(--mu);min-width:34px}
 #st{color:var(--ac)}
 #hint{padding:6px 12px;background:#2a2230;color:#d9c9e8;font-size:12px;flex:none}
-#ed{flex:1;overflow:auto;position:relative}
+#ed{flex:1;min-height:0;overflow:auto;position:relative;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #ct{position:relative;min-height:100%}
 .rl{position:sticky;top:0;z-index:9;display:flex;height:28px;background:var(--p)}
 .rc{position:sticky;left:0;width:132px;flex:none;background:var(--p);z-index:2}
@@ -26,22 +26,30 @@ button{cursor:pointer}button.on{background:var(--ac);color:#fff}
 .hd{position:sticky;left:0;z-index:6;width:132px;flex:none;background:var(--p);padding:6px;display:flex;flex-direction:column;gap:6px;justify-content:center}
 .row.sel .hd{background:#2d3345;box-shadow:inset 3px 0 var(--ac)}
 .hd select{width:100%;padding:6px}.bt{display:flex;gap:4px}.bt button{flex:1;padding:6px 0;font-size:12px}
-.lane{position:relative;flex:none;touch-action:pan-y;user-select:none;-webkit-user-select:none;background-image:linear-gradient(90deg,#ffffff12 1px,transparent 1px),linear-gradient(90deg,#ffffff2a 1px,transparent 1px)}
+.lane{position:relative;flex:none;user-select:none;-webkit-user-select:none;background-image:linear-gradient(90deg,#ffffff12 1px,transparent 1px),linear-gradient(90deg,#ffffff2a 1px,transparent 1px)}
 .lane b{position:absolute;left:0;right:0;border-bottom:1px solid #ffffff0a}
 .lane b.tn{background:#ffffff12}.lane b.bk{background:#0004}
 .ky{position:sticky;left:132px;width:0;height:0;z-index:3}
 .ky span{position:absolute;left:4px;font-size:9px;color:#fff8;pointer-events:none;white-space:nowrap}
 .n{position:absolute;border-radius:5px;border-right:3px solid #0005;box-shadow:inset 0 0 0 1px #0003}
 .n.d{border-radius:50%;border:0}
-#ph{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ac);z-index:8;pointer-events:none}
-#ph:before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top-color:var(--ac)}
+#ph{position:absolute;top:28px;bottom:0;width:2px;margin-left:-1px;background:var(--ac);z-index:5;pointer-events:none}
+#pm{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ac);pointer-events:none}
+#pm:after{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top-color:var(--ac)}
+#ed[data-m=place] .lane,#ed[data-m=del] .lane{touch-action:pan-y}
+#ed[data-m=move] .lane{touch-action:none}
+#ed[data-m=nav] .lane{touch-action:pan-x pan-y}
+#mb{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;min-width:128px}
+#mm{position:fixed;z-index:60;background:var(--p2);border:1px solid var(--ln);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 8px 24px #000a}
+#mm[hidden]{display:none}#mm button{text-align:left;min-height:44px;padding:8px 16px;background:transparent;border:0;font-size:15px}
+#mm button.hv{background:var(--ac)}
 #dlg{position:fixed;inset:0;background:#000b;z-index:50;display:flex;align-items:center;justify-content:center;padding:14px}
 #dlg[hidden]{display:none}
 .cd{background:var(--p);border-radius:16px;padding:16px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px}
 .cd h3{margin:0;font-size:16px}.r{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}.cd .r button{flex:1}
 button:disabled{opacity:.4}
 </style></head><body>
-<div class="tb"><button id="mp" class="on" title="Place notes">✏️ Place</button><button id="md" title="Delete notes">🧽 Delete</button><button id="pl">▶</button><button id="rw" title="Back to start">⏮</button><button id="lp" title="Loop the song">🔁</button><span id="tm">1.1</span>
+<div class="tb"><button id="sb" title="Scroll the timeline (no editing)" style="font-size:16px">↔️</button><button id="mb">✏️ Place ▾</button><button id="pl">▶</button><button id="rw" title="Back to start">⏮</button><button id="lp" title="Loop the song">🔁</button><span id="tm">1.1</span>
 <label>BPM<input id="bpm" type="number" min="50" max="220" style="width:64px"></label>
 <button id="rec">🎤 Hum</button><select id="rl"><option value="0">Hum: free</option><option value="4">Hum: 1 bar</option><option value="8">Hum: 2 bars</option><option value="16">Hum: 4 bars</option></select><span id="st"></span></div>
 <div class="tb"><select id="key"></select><select id="sc"><option value="maj">Major (happy)</option><option value="min">Minor (moody)</option><option value="pen">Pentatonic (can't sound wrong)</option><option value="all">All notes</option></select>
@@ -49,8 +57,8 @@ button:disabled{opacity:.4}
 <label><input type="checkbox" id="sn">Snap hum to key</label>
 <button id="zo">−</button><input type="range" id="zm" min="10" max="160" style="padding:0;width:90px"><button id="zi">＋</button>
 <select id="ai"></select><button id="add">Add track</button><button id="clr">🗑 Clear all</button><button id="smp">Load sample</button></div>
-<div id="hint">✏️ Place mode: tap a lane to add a note, drag sideways to hold it longer · 🧽 Delete mode: tap (or swipe across) notes to remove them · drag the ruler to move the playhead · 🎤 hums into the selected track. <u>Got it</u></div>
-<div id="ed"></div><div id="dlg" hidden></div>
+<div id="hint">↔️ scrolls the timeline with no editing · hold the next button to choose ✏️ Place · 🧽 Delete · ✋ Move notes · drag the ruler to move the playhead · 🎤 hums into the selected track. <u>Got it</u></div>
+<div id="ed"></div><div id="dlg" hidden></div><div id="mm" hidden></div>
 <script>
 const $=s=>document.querySelector(s),ed=$('#ed'),HW=132;
 const NM=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -59,7 +67,7 @@ const I={piano:{n:'🎹 Piano',lo:48,hi:72,c:'#5ab0ff'},guitar:{n:'🎸 Guitar',
 const DR=['Kick','Snare','Hi-hat','Open hat','Tom','Crash','Splash'],DO=[5,6,2,3,4,1,0];
 const uid=()=>Math.random().toString(36).slice(2,8),mtof=m=>440*2**((m-69)/12),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const nm=m=>NM[m%12]+(Math.floor(m/12)-1);
-let mode='place',S,ppb=48,pos=0,playing=false,b0,t0,sch,timer,curTot=0,D=null,D2=0,R_=null;
+let ut=0,mode='place',S,ppb=48,pos=0,playing=false,b0,t0,sch,timer,curTot=0,D=null,D2=0,R_=null;
 
 function demo(){const T=(inst,notes)=>({id:uid(),inst,oct:0,mute:false,notes:notes.map(([p,s,l])=>({id:uid(),p,s,l}))});
  const dr=[];for(let b=0;b<16;b+=.5)dr.push([2,b,.25]);for(let b=0;b<16;b++)dr.push([b%2?1:0,b,.25]);
@@ -138,8 +146,8 @@ function silence(){const o=bus;o.gain.setTargetAtTime(0,ctx.currentTime,.03);set
 function stop(){if(!playing)return;playing=false;clearInterval(timer);$('#pl').textContent='▶';silence()}
 function rebase(){if(playing){b0=pos;t0=ctx.currentTime+.03;sch=b0}}
 function loop(){if(!playing)return;let x=b0+(ctx.currentTime-t0)*bps();if(x<0)x+=LEp;pos=Math.max(0,x);mv();requestAnimationFrame(loop)}
-function mv(){const x=HW+pos*ppb,ph=$('#ph');if(ph)ph.style.left=x+'px';$('#tm').textContent=(Math.floor(pos/4)+1)+'.'+(Math.floor(pos%4)+1);
- if(playing&&x>ed.scrollLeft+ed.clientWidth-30)ed.scrollLeft=x-HW-60}
+function mv(){const x=HW+pos*ppb,ph=$('#ph'),pm=$('#pm');if(ph)ph.style.left=x+'px';if(pm)pm.style.left=pos*ppb+'px';$('#tm').textContent=(Math.floor(pos/4)+1)+'.'+(Math.floor(pos%4)+1);
+ if(playing&&Date.now()-ut>2500&&x>ed.scrollLeft+ed.clientWidth-30)ed.scrollLeft=x-HW-60}
 
 /* ---------- RENDER ---------- */
 const opts=s=>Object.entries(I).map(([k,v])=>`<option value="${k}" ${k==s?'selected':''}>${v.n}</option>`).join('');
@@ -150,7 +158,7 @@ function drawN(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums',f=document.creat
 function render(){const sl=ed.scrollLeft,stp=ed.scrollTop,T=curTot=total(),W=T*ppb;ed.innerHTML='';
  const ct=document.createElement('div');ct.id='ct';ct.style.width=HW+W+'px';
  let mk='';for(let b=0;b<=T;b++){if(b%4==0)mk+=`<i style="left:${b*ppb}px">${b/4+1}</i>`;else if(ppb>=26)mk+=`<i class="tk" style="left:${b*ppb}px"></i>`}
- ct.innerHTML=`<div class="rl"><div class="rc"></div><div class="rm" style="width:${W}px">${mk}</div></div>`;
+ ct.innerHTML=`<div class="rl"><div class="rc"></div><div class="rm" style="width:${W}px">${mk}<div id="pm"></div></div></div>`;
  const rm=ct.querySelector('.rm'),setP=e=>{pos=Math.max(0,(e.clientX-rm.getBoundingClientRect().left)/ppb);rebase();mv()};
  rm.onpointerdown=e=>{rm.setPointerCapture(e.pointerId);D2=1;setP(e)};rm.onpointermove=e=>{if(D2)setP(e)};rm.onpointerup=()=>D2=0;
  for(const t of S.tracks){const R=rows(t),rh=RH(t),H=R.length*rh,dr=t.inst=='drums',row=document.createElement('div');row.className='row'+(t.id==S.sel?' sel':'');row.dataset.id=t.id;
@@ -166,10 +174,11 @@ function bind(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';
  const xy=e=>{const r=L.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]},row=y=>clamp(Math.floor(y/rh),0,R.length-1);
  const mk=(s,i)=>{const n={id:uid(),p:R[i],s,l:dr?.25:Math.max(S.grid,1)};t.notes.push(n);note(t.inst,n.p,0,.6,1);return n};
  const delAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.n');if(!el||!L.contains(el))return;t.notes=t.notes.filter(q=>q.id!=el.dataset.id);drawN(L,t)};
- L.onpointerdown=e=>{ac();pick(t.id);const[x,y]=xy(e),el=e.target.closest('.n');L.setPointerCapture(e.pointerId);
+ L.onpointerdown=e=>{if(mode=='nav')return;ac();pick(t.id);const[x,y]=xy(e),el=e.target.closest('.n');L.setPointerCapture(e.pointerId);
   if(mode=='del'){D={mode:'del'};delAt(e);return}
-  if(el){const n=t.notes.find(q=>q.id==el.dataset.id);note(t.inst,n.p,0,.5,1);D={n,x0:x,y0:y,s0:n.s,i0:ri(R,n.p,dr),mode:!dr&&x>(n.s+n.l)*ppb-10&&n.l*ppb>24?'rs':'mv',moved:0}}
-  else D={n:0,x0:x,y0:y,s:Math.floor(x/ppb/S.grid)*S.grid,i:row(y),mode:'new',moved:0}};
+  if(el&&mode=='place'){const n=t.notes.find(q=>q.id==el.dataset.id);note(t.inst,n.p,0,.5,1);D=null}
+  else if(el){const n=t.notes.find(q=>q.id==el.dataset.id);note(t.inst,n.p,0,.5,1);D={n,x0:x,y0:y,s0:n.s,i0:ri(R,n.p,dr),mode:!dr&&x>(n.s+n.l)*ppb-10&&n.l*ppb>24?'rs':'mv',moved:0}}
+  else if(mode=='place')D={n:0,x0:x,y0:y,s:Math.floor(x/ppb/S.grid)*S.grid,i:row(y),mode:'new',moved:0}};
  L.onpointermove=e=>{if(!D)return;if(D.mode=='del'){delAt(e);return}const[x,y]=xy(e),g=S.grid;if(Math.abs(x-D.x0)>6||Math.abs(y-D.y0)>6)D.moved=1;if(!D.moved)return;
   if(D.mode=='new'){if(!D.n)D.n=mk(D.s,D.i);if(!dr)D.n.l=Math.max(g,Math.round((x/ppb-D.n.s)/g)*g)}
   else if(D.mode=='rs')D.n.l=Math.max(g,Math.round((x/ppb-D.n.s)/g)*g);
@@ -262,7 +271,19 @@ $('#hint').onclick=()=>$('#hint').remove();
 $('#lp').onclick=()=>{S.loop=!S.loop;$('#lp').classList.toggle('on',S.loop);save()};
 $('#clr').onclick=()=>{if(S.tracks.some(t=>t.notes.length)&&!confirm('Clear all notes from every track?'))return;stop();S.tracks.forEach(t=>t.notes=[]);pos=0;save();render()};
 $('#smp').onclick=()=>{if(S.tracks.some(t=>t.notes.length)&&!confirm('Replace your project with the sample song?'))return;stop();S=demo();pos=0;sync();save();render()};
-const setMode=m=>{mode=m;$('#mp').classList.toggle('on',m=='place');$('#md').classList.toggle('on',m=='del');ed.style.cursor=m=='del'?'not-allowed':''};
-$('#mp').onclick=()=>setMode('place');$('#md').onclick=()=>setMode('del');
+const MODES={place:'✏️ Place',del:'🧽 Delete',move:'✋ Move notes'},mb=$('#mb'),sb=$('#sb'),mm=$('#mm');let hold=0,menuOpen=false,lastEdit='place';
+const closeMenu=()=>{mm.hidden=true;menuOpen=false};
+const setMode=m=>{mode=m;if(m!='nav'){lastEdit=m;mb.textContent=MODES[m]+' ▾'}sb.classList.toggle('on',m=='nav');mb.style.opacity=m=='nav'?.5:1;ed.dataset.m=m;ed.style.cursor=m=='del'?'not-allowed':'';closeMenu()};
+mm.innerHTML=Object.entries(MODES).map(([k,v])=>`<button data-m="${k}">${v}</button>`).join('');
+mb.onpointerdown=e=>{e.preventDefault();mb.setPointerCapture(e.pointerId);hold=setTimeout(()=>{hold=0;const r=mb.getBoundingClientRect();mm.style.left=Math.max(6,r.left)+'px';mm.style.top=r.bottom+6+'px';mm.hidden=false;menuOpen=true},350)};
+mb.onpointermove=e=>{if(!menuOpen)return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('#mm button');mm.querySelectorAll('button').forEach(x=>x.classList.toggle('hv',x===b))};
+mb.onpointerup=e=>{if(hold){clearTimeout(hold);hold=0;const k=Object.keys(MODES);setMode(mode=='nav'?lastEdit:k[(k.indexOf(mode)+1)%k.length]);return}
+ if(menuOpen){const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('#mm button');if(b)setMode(b.dataset.m)}};
+mb.oncontextmenu=e=>e.preventDefault();
+mm.onclick=e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)};
+document.addEventListener('pointerdown',e=>{if(menuOpen&&!e.target.closest('#mm')&&e.target!==mb)closeMenu()});
+['touchstart','touchmove','wheel'].forEach(v=>ed.addEventListener(v,()=>ut=Date.now(),{passive:true}));
+sb.onclick=()=>setMode(mode=='nav'?lastEdit:'nav');
+setMode('place');
 render();
 </script></body></html>
