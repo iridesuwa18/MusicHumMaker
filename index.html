@@ -66,7 +66,7 @@ body.editing :is(#rec,#rl,#tch,#ai,#add,#smp,label:has(#sn),.hd select,.hd [data
 <select id="ai"></select><button id="add">Add track</button><button id="clr">🗑 Clear all</button><button id="smp">Load sample</button></div>
 <div id="hint">↔️ scrolls the timeline with no editing · hold the next button to choose ✏️ Place · 🧽 Delete · ✋ Move notes · drag the ruler to move the playhead · 🎤 hums into the selected track. <u>Got it</u></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
-<div id="selbar" class="tb" hidden><b id="sc0"></b><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><button data-x="loop">🔁 Add</button><button data-x="none">✕ Deselect</button></div>
+<div id="selbar" class="tb" hidden><b id="sc0"></b><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><button data-x="none">✕ Deselect</button></div>
 <div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
 <script>
 const $=s=>document.querySelector(s),ed=$('#ed'),HW=132;
@@ -242,14 +242,14 @@ function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null;
  const end=()=>{if(!d)return;d.box?.remove();if(!d.box&&!d.moved&&d.had)SEL.delete(d.id);const moved=!d.box&&d.moved;d=null;
   if(moved){save();if(total()!=curTot)render()}selUI()};
  L.addEventListener('pointerup',end);L.addEventListener('pointercancel',end)}
-$('#selbar').onclick=e=>{const x=e.target.dataset.x;if(!x)return;
+$('#selbar').onclick=e=>{const x=e.target.dataset.x;if(!x)return;let msg='';
  if(x=='del')S.tracks.forEach(t=>t.notes=t.notes.filter(n=>!SEL.has(n.id)));
- if(x=='loop'){const all=picked(),a=Math.floor(Math.min(...all.map(n=>n.s))/4)*4,len=Math.ceil((Math.max(...all.map(n=>n.s+n.l))-a)/4)*4,k=clamp(Math.round(+$('#ln').value)||1,1,64),ids=new Set(SEL);
+ if(x=='loop'){const all=picked(),a=Math.min(...all.map(n=>n.s)),len=Math.max(...all.map(n=>n.s+n.l))-a+clamp(+$('#lg').value||0,0,64),was=S.tracks.reduce((c,t)=>c+t.notes.length,0),k=clamp(Math.round(+$('#ln').value)||1,1,64),ids=new Set(SEL);
   for(const t of S.tracks){const src=t.notes.filter(n=>SEL.has(n.id));for(let i=1;i<=k;i++)for(const n of src){const c={...n,id:uid(),s:n.s+i*len};
     if(!t.notes.some(q=>q.p==c.p&&q.s==c.s))t.notes.push(c)}}
-  SEL=ids}
+  SEL=ids;const added=S.tracks.reduce((c,t)=>c+t.notes.length,0)-was;msg=added?'Added '+added+' notes ('+k+' copies)':'Those copies are already there'}
  if(x=='del'||x=='none')SEL.clear();
- if(x!='none'){save();render()}selUI()};
+ if(x!='none'){save();render()}selUI();if(msg)$('#sc0').textContent=msg};
 
 /* ---------- HUM RECORDING ---------- */
 function detect(b){const sr=ctx.sampleRate,n=1024;let e=0,z=0;for(let i=0;i<n;i++){e+=b[i]*b[i];if(i&&(b[i]>0)!=(b[i-1]>0))z++}
