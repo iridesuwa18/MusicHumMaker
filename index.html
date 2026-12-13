@@ -217,6 +217,14 @@ function hum2notes(fr){const g=S.grid,b=bps(),out=[];let m=fr.map(x=>x.f?Math.ro
 function hum2drums(fr){const g=S.grid,b=bps(),out=[],seen={};if(!fr.length)return[];const mx=Math.max(...fr.map(x=>x.rms));if(mx<.02)return[];let last=-1;
  fr.forEach((x,i)=>{if(x.rms>mx*.3&&x.rms>(fr[i-1]?.rms||0)*1.5&&x.t-last>.1){last=x.t;const w=fr.slice(i,i+4),z=w.reduce((a,q)=>a+q.zcr,0)/w.length,f=w.find(q=>q.f)?.f||0;
   const p=z>.25?2:f&&f<170?0:f&&f<300?4:z<.08?0:1,s=Math.round(x.t*b/g)*g;if(!seen[p+'_'+s]){seen[p+'_'+s]=1;out.push({p,s,l:.25})}}});return out}
+function fillGaps(notes,fr){const g=S.grid,b=bps(),snd=[],out=[...notes];let a=null,z=0;
+ for(const x of fr){if(x.rms<.012)continue;if(a!==null&&x.t-z>.25){snd.push([a,z]);a=null}if(a===null)a=x.t;z=x.t}
+ if(a!==null)snd.push([a,z]);
+ const add=(s,e)=>{if(e-s<g-1e-6)return;const m=fr.filter(x=>x.f&&x.t*b>=s&&x.t*b<e).map(x=>Math.round(69+12*Math.log2(x.f/440))).sort((a,b)=>a-b);
+  const near=[...notes].reverse().find(n=>n.s<s)||notes.find(n=>n.s>=e);const p=m.length?m[m.length>>1]:near&&snapK(near.p);if(p!=null)out.push({p,s,l:e-s})};
+ for(const[x,y]of snd){let c=Math.round(x*b/g)*g;const end=Math.round(y*b/g)*g;
+  for(const n of notes){if(n.s+n.l<=c||n.s>=end)continue;add(c,n.s);c=n.s+n.l}add(c,end)}
+ return out.sort((a,b)=>a.s-b.s)}
 /* ---------- HUM RECORDER POPUP ---------- */
 let RC=null;
 const rcDur=()=>RC.fr.length?RC.fr[RC.fr.length-1].t:0,fmt=t=>Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0');
@@ -276,7 +284,7 @@ function dn(){const g=G,dr=g.inst=='drums',sp=g.raw.reduce((a,n)=>Math.max(a,n.s
  for(let r=0;r<g.reps;r++)for(const n of g.raw){if(n.s>=L)continue;let p=n.p;if(!dr){p+=12*g.oct;p=S.snap?stepK(p,g.steps):p+g.steps}out.push({p,s:n.s+r*L,l:Math.min(n.l,L-n.s)})}
  return{out,L}}
 function openDlg(fr){G={fr,inst:cur().inst,oct:0,steps:0,reps:1,len:+$('#rl').value||0};conv(1)}
-function conv(first){const g=G,dr=g.inst=='drums';g.raw=dr?hum2drums(g.fr):hum2notes(g.fr);g.steps=0;g.oct=0;
+function conv(first){const g=G,dr=g.inst=='drums';g.raw=dr?hum2drums(g.fr):hum2notes(g.fr);if(!dr&&S.fill)g.raw=fillGaps(g.raw,g.fr);g.steps=0;g.oct=0;
  if(!dr&&g.raw.length){const ps=g.raw.map(n=>n.p).sort((a,b)=>a-b),med=ps[ps.length>>1],{lo,hi}=I[g.inst];g.oct=Math.round(((lo+hi)/2-med)/12)}
  if(first&&!g.raw.length&&!hum2drums(g.fr).length){G=null;st("Didn't catch anything – try humming a bit louder");return}
  showDlg()}
@@ -285,6 +293,7 @@ function showDlg(){const g=G,dr=g.inst=='drums',{out,L}=dn(),ps=out.map(n=>n.p),
  <label class="r">Play it as <select data-a="inst">${opts(g.inst)}</select></label>
  ${dr?'':`<div><div style="color:var(--mu);margin-bottom:6px">Pitch: ${ok?nm(Math.min(...ps))+' – '+nm(Math.max(...ps)):'–'} · too high or low? Shift it:</div>
  <div class="r"><button data-o="-1">⏬ Octave</button><button data-s="-1">▼ Lower</button><button data-s="1">▲ Higher</button><button data-o="1">⏫ Octave</button></div></div>`}
+ ${dr?'':`<label><input type="checkbox" data-a="fill" ${S.fill?'checked':''}> Fill gaps where I kept humming</label>`}
  <div class="r"><label>Repeat <select data-a="reps">${[1,2,4,8].map(v=>`<option value="${v}" ${sel(v,g.reps)}>${v}×</option>`).join('')}</select></label>
  <label>Loop length <select data-a="len">${[[0,'Auto'],[2,'2 beats'],[4,'1 bar'],[8,'2 bars'],[16,'4 bars']].map(([v,l])=>`<option value="${v}" ${sel(v,g.len)}>${l}</option>`).join('')}</select></label></div>
  <div style="color:var(--mu)">Goes on a new track at bar ${Math.floor(off/4)+1}, beat ${Math.floor(off%4)+1} (the playhead) · ${(L*g.reps/4).toFixed(1)} bars</div>
@@ -297,7 +306,7 @@ function applyG(){const{out}=dn(),off=Math.round(pos/S.grid)*S.grid,t={id:uid(),
 $('#dlg').addEventListener('click',e=>{const b=e.target.closest('button');if(!G||!b)return;const d=b.dataset;
  if(d.o){G.oct+=+d.o;showDlg();prev()}else if(d.s){G.steps+=+d.s;showDlg();prev()}
  else if(d.a=='prev')prev();else if(d.a=='no')closeDlg();else if(d.a=='ok')applyG()});
-$('#dlg').addEventListener('change',e=>{if(!G)return;const a=e.target.dataset.a,v=e.target.value;if(a=='inst'){G.inst=v;conv()}else{G[a]=+v;showDlg()}});
+$('#dlg').addEventListener('change',e=>{if(!G)return;const a=e.target.dataset.a,v=e.target.value;if(a=='fill'){S.fill=e.target.checked;save();conv()}else if(a=='inst'){G.inst=v;conv()}else{G[a]=+v;showDlg()}});
 
 /* ---------- CONTROLS ---------- */
 $('#key').innerHTML=NM.map((n,i)=>`<option value="${i}">Key of ${n}</option>`).join('');$('#ai').innerHTML=opts('piano');
