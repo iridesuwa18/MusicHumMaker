@@ -51,7 +51,7 @@ button:disabled{opacity:.4}
 </style></head><body>
 <div class="tb"><button id="sb" title="Scroll the timeline (no editing)" style="font-size:16px">↔️</button><button id="mb">✏️ Place ▾</button><button id="pl">▶</button><button id="rw" title="Back to start">⏮</button><button id="ff" title="Go to end of track">⏭</button><button id="lp" title="Loop the song">🔁</button><span id="tm">1.1</span>
 <label>BPM<input id="bpm" type="number" min="50" max="220" style="width:64px"></label>
-<button id="rec">🎤 Hum</button><select id="rl"><option value="0">Hum: free</option><option value="4">Hum: 1 bar</option><option value="8">Hum: 2 bars</option><option value="16">Hum: 4 bars</option></select><span id="st"></span></div>
+<button id="rec">🎤 Hum</button><button id="tch">🥁 Teach</button><select id="rl"><option value="0">Hum: free</option><option value="4">Hum: 1 bar</option><option value="8">Hum: 2 bars</option><option value="16">Hum: 4 bars</option></select><span id="st"></span></div>
 <div class="tb"><select id="key"></select><select id="sc"><option value="maj">Major (happy)</option><option value="min">Minor (moody)</option><option value="pen">Pentatonic (can't sound wrong)</option><option value="all">All notes</option></select>
 <select id="gr"><option value="1">Grid 1/4</option><option value="0.5">Grid 1/8</option><option value="0.25">Grid 1/16</option></select>
 <label><input type="checkbox" id="sn">Snap hum to key</label>
@@ -201,7 +201,7 @@ function zoom(v){const c=(ed.scrollLeft+ed.clientWidth/2-HW)/ppb;ppb=clamp(v,10,
 
 /* ---------- HUM RECORDING ---------- */
 function detect(b){const sr=ctx.sampleRate,n=1024;let e=0,z=0;for(let i=0;i<n;i++){e+=b[i]*b[i];if(i&&(b[i]>0)!=(b[i-1]>0))z++}
- const rms=Math.sqrt(e/n),o={rms,zcr:z/n,f:0};if(rms<.012)return o;
+ const rms=Math.sqrt(e/n),o={rms,zcr:z/n,f:0};if(rms>=.012)o.b=bands(b,sr,n);if(rms<.012)return o;
  const lo=sr/800|0,hi=sr/75|0,c=new Float32Array(hi+2);let best=0,bl=0;
  for(let l=lo;l<=hi;l++){let s=0;for(let i=0;i<n;i++)s+=b[i]*b[i+l];c[l]=s/e;if(c[l]>best){best=c[l];bl=l}}
  if(best<.6)return o;for(let l=lo+1;l<bl;l++)if(c[l]>=.9*best&&c[l]>=c[l-1]&&c[l]>=c[l+1]){bl=l;break}
@@ -214,9 +214,44 @@ function hum2notes(fr){const g=S.grid,b=bps(),out=[];let m=fr.map(x=>x.f?Math.ro
  m.forEach((v,i)=>{if(c&&v===c.p){c.e=i;return}close();if(v)c={p:v,s:i,e:i}});close();
  const res=out.map(n=>({p:n.p,s:Math.round(n.s*b/g)*g,l:Math.max(g,Math.round(n.l*b/g)*g)})).sort((a,b)=>a.s-b.s);
  return res.filter((n,i)=>{const x=res[i+1];if(x&&x.s<n.s+n.l)n.l=x.s-n.s;return n.l>0})}
-function hum2drums(fr){const g=S.grid,b=bps(),out=[],seen={};if(!fr.length)return[];const mx=Math.max(...fr.map(x=>x.rms));if(mx<.02)return[];let last=-1;
- fr.forEach((x,i)=>{if(x.rms>mx*.3&&x.rms>(fr[i-1]?.rms||0)*1.5&&x.t-last>.1){last=x.t;const w=fr.slice(i,i+4),z=w.reduce((a,q)=>a+q.zcr,0)/w.length,f=w.find(q=>q.f)?.f||0;
-  const p=z>.25?2:f&&f<170?0:f&&f<300?4:z<.08?0:1,s=Math.round(x.t*b/g)*g;if(!seen[p+'_'+s]){seen[p+'_'+s]=1;out.push({p,s,l:.25})}}});return out}
+function bands(x,sr,n){const E=Array(8).fill(0);
+ for(let k=0;k<32;k++){const w=2*Math.PI*60*Math.pow(150,k/31)/sr,c=2*Math.cos(w);let s1=0,s2=0;
+  for(let i=0;i<n;i++){const v=x[i]*(.5-.5*Math.cos(2*Math.PI*i/(n-1)))+c*s1-s2;s2=s1;s1=v}E[k>>2]+=s1*s1+s2*s2-c*s1*s2}
+ const sum=E.reduce((a,v)=>a+v,0)||1;return E.map(v=>Math.sqrt(Math.max(0,v)/sum))}
+function hits(fr){const out=[];if(!fr.length)return out;const mx=Math.max(...fr.map(x=>x.rms));if(mx<.02)return out;let last=-1;
+ fr.forEach((x,i)=>{const low=Math.min(fr[i-1]?.rms||0,fr[i-2]?.rms||0);if(x.rms>Math.max(.012,mx*.15)&&x.rms>low*1.6&&x.t-last>.09){last=x.t;out.push(i)}});return out}
+function feat(fr,i){const w=fr.slice(i,i+4).filter(q=>q.b),t=w.reduce((a,q)=>a+q.rms,0)||1,pk=Math.max(...w.map(q=>q.rms),.001);
+ const v=Array.from({length:8},(_,k)=>w.reduce((a,q)=>a+q.b[k]*q.rms,0)/t);
+ v.push(2*w.reduce((a,q)=>a+q.zcr*q.rms,0)/t,.5*Math.min(1,(fr[i+7]?.rms||0)/pk));return v}
+let KIT={};try{KIT=JSON.parse(localStorage.getItem('h2s-kit'))||{}}catch{}
+const taught=()=>Object.keys(KIT).filter(k=>KIT[k].length);
+function match(v){let best=0,bd=1e9;for(const k of taught())for(const u of KIT[k]){const d=u.reduce((a,q,j)=>a+(q-v[j])**2,0);if(d<bd){bd=d;best=+k}}return best}
+function hum2drums(fr){const g=S.grid,b=bps(),out=[],seen={},mine=taught().length>1;
+ for(const i of hits(fr)){const x=fr[i];let p;
+  if(mine)p=match(feat(fr,i));else{const w=fr.slice(i,i+4),z=w.reduce((a,q)=>a+q.zcr,0)/w.length,f=w.find(q=>q.f)?.f||0;
+   p=z>.25?2:f&&f<170?0:f&&f<300?4:z<.08?0:1}
+  const s=Math.round(x.t*b/g)*g;if(!seen[p+'_'+s]){seen[p+'_'+s]=1;out.push({p,s,l:.25})}}
+ return out}
+/* ---------- TEACH DRUM SOUNDS ---------- */
+let TC=null;
+function teachUI(msg){const m=$('#rcm');m.hidden=false;m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🥁 Teach your drum sounds</h3>
+ <div style="color:var(--mu)">${msg||'Tap Record, then make that sound 4 times with a short gap between each. Teach at least 2 drums.'}</div>
+ ${DR.map((n,i)=>`<div class="r"><span style="flex:1">${n} · ${KIT[i]?.length||0} saved</span><button data-rec="${i}" ${TC?'disabled':''} style="flex:none">⏺ Record</button><button data-clr="${i}" ${TC||!KIT[i]?'disabled':''} style="flex:none" aria-label="Clear ${n}">✕</button></div>`).join('')}
+ <div class="r"><button data-done>Done</button></div></div>`;
+ m.querySelectorAll('[data-rec]').forEach(x=>x.onclick=()=>teach(+x.dataset.rec));
+ m.querySelectorAll('[data-clr]').forEach(x=>x.onclick=()=>{delete KIT[x.dataset.clr];saveKit();teachUI()});
+ m.querySelector('[data-done]').onclick=()=>{teachStop();m.hidden=true}}
+const saveKit=()=>{try{localStorage.setItem('h2s-kit',JSON.stringify(KIT))}catch{}};
+function teachStop(){if(!TC)return;clearInterval(TC.iv);TC.stream?.getTracks().forEach(x=>x.stop());TC.src?.disconnect();TC=null}
+async function teach(d){if(TC)return;const me=TC={};ac();stop();
+ try{me.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch{TC=null;teachUI('Mic blocked. Allow microphone access and try again.');return}
+ if(TC!==me){me.stream.getTracks().forEach(x=>x.stop());return}
+ const an=ctx.createAnalyser();an.fftSize=2048;me.src=ctx.createMediaStreamSource(me.stream);me.src.connect(an);
+ const buf=new Float32Array(2048),fr=[],t0=ctx.currentTime+.4;teachUI('Get ready…');let live=0;
+ me.iv=setInterval(()=>{const t=ctx.currentTime-t0;if(t<0)return;if(!live){live=1;teachUI('● Make your '+DR[d]+' sound 4 times now')}
+  an.getFloatTimeDomainData(buf);const q=detect(buf);q.t=t;fr.push(q);if(t<4)return;
+  const got=hits(fr).map(i=>feat(fr,i));teachStop();if(got.length){KIT[d]=got.slice(0,8);saveKit()}
+  teachUI(got.length?'Heard '+got.length+' '+DR[d]+' hits. If that count is off, record it again.':'Heard nothing. Move closer to the mic and try again.')},20)}
 function fillGaps(notes,fr){const g=S.grid,b=bps(),snd=[],out=[...notes];let a=null,z=0;
  for(const x of fr){if(x.rms<.012)continue;if(a!==null&&x.t-z>.25){snd.push([a,z]);a=null}if(a===null)a=x.t;z=x.t}
  if(a!==null)snd.push([a,z]);
@@ -280,10 +315,10 @@ function rcDraw(){if(!RC)return;if(RC.node)RC.cur=clamp(ctx.currentTime-RC.p0,0,
 /* ---------- HUM PREVIEW DIALOG ---------- */
 let G=null;
 const stepK=(p,k)=>{p=snapK(p);const d=Math.sign(k);for(let i=0;i<Math.abs(k);i++){do p+=d;while(!inKey(p))}return p};
-function dn(){const g=G,dr=g.inst=='drums',sp=g.raw.reduce((a,n)=>Math.max(a,n.s+n.l),0),L=g.len||Math.max(1,Math.ceil(sp)),out=[];
- for(let r=0;r<g.reps;r++)for(const n of g.raw){if(n.s>=L)continue;let p=n.p;if(!dr){p+=12*g.oct;p=S.snap?stepK(p,g.steps):p+g.steps}out.push({p,s:n.s+r*L,l:Math.min(n.l,L-n.s)})}
- return{out,L}}
-function openDlg(fr){G={fr,inst:cur().inst,oct:0,steps:0,reps:1,len:+$('#rl').value||0};conv(1)}
+function dn(){const g=G,dr=g.inst=='drums',sp=g.raw.reduce((a,n)=>Math.max(a,n.s+n.l),0),L=g.len||Math.max(1,Math.ceil(sp)),k=g.spd>0?g.spd:-1/g.spd,out=[];
+ for(let r=0;r<g.reps;r++)for(const n of g.raw){if(n.s>=L)continue;let p=n.p;if(!dr){p+=12*g.oct;p=S.snap?stepK(p,g.steps):p+g.steps}out.push({p,s:(n.s+r*L)/k,l:Math.min(n.l,L-n.s)/k})}
+ return{out,L:L/k}}
+function openDlg(fr){G={fr,inst:cur().inst,oct:0,steps:0,reps:1,spd:1,len:+$('#rl').value||0};conv(1)}
 function conv(first){const g=G,dr=g.inst=='drums';g.raw=dr?hum2drums(g.fr):hum2notes(g.fr);if(!dr&&S.fill)g.raw=fillGaps(g.raw,g.fr);g.steps=0;g.oct=0;
  if(!dr&&g.raw.length){const ps=g.raw.map(n=>n.p).sort((a,b)=>a-b),med=ps[ps.length>>1],{lo,hi}=I[g.inst];g.oct=Math.round(((lo+hi)/2-med)/12)}
  if(first&&!g.raw.length&&!hum2drums(g.fr).length){G=null;st("Didn't catch anything – try humming a bit louder");return}
@@ -294,9 +329,10 @@ function showDlg(){const g=G,dr=g.inst=='drums',{out,L}=dn(),ps=out.map(n=>n.p),
  ${dr?'':`<div><div style="color:var(--mu);margin-bottom:6px">Pitch: ${ok?nm(Math.min(...ps))+' – '+nm(Math.max(...ps)):'–'} · too high or low? Shift it:</div>
  <div class="r"><button data-o="-1">⏬ Octave</button><button data-s="-1">▼ Lower</button><button data-s="1">▲ Higher</button><button data-o="1">⏫ Octave</button></div></div>`}
  ${dr?'':`<label><input type="checkbox" data-a="fill" ${S.fill?'checked':''}> Fill gaps where I kept humming</label>`}
- <div class="r"><label>Repeat <select data-a="reps">${[1,2,4,8].map(v=>`<option value="${v}" ${sel(v,g.reps)}>${v}×</option>`).join('')}</select></label>
+ <div class="r"><label>Repeat <input type="number" data-a="reps" min="1" max="64" inputmode="numeric" value="${g.reps}" style="width:64px"> times</label>
+ <label>Speed <select data-a="spd">${[-8,-6,-4,-3,-2,-1.5,1,1.5,2,3,4,6,8].map(v=>`<option value="${v}" ${sel(v,g.spd)}>${v}×</option>`).join('')}</select></label>
  <label>Loop length <select data-a="len">${[[0,'Auto'],[2,'2 beats'],[4,'1 bar'],[8,'2 bars'],[16,'4 bars']].map(([v,l])=>`<option value="${v}" ${sel(v,g.len)}>${l}</option>`).join('')}</select></label></div>
- <div style="color:var(--mu)">Goes on a new track at bar ${Math.floor(off/4)+1}, beat ${Math.floor(off%4)+1} (the playhead) · ${(L*g.reps/4).toFixed(1)} bars</div>
+ <div style="color:var(--mu)">Goes on a new track at bar ${Math.floor(off/4)+1}, beat ${Math.floor(off%4)+1} (the playhead) · <span id="bars">${(L*g.reps/4).toFixed(1)}</span> bars</div>
  <div class="r"><button data-a="prev" ${ok?'':'disabled'}>▶ Preview</button><button data-a="ok" class="on" ${ok?'':'disabled'}>Add to timeline</button><button data-a="no">Discard</button></div></div>`}
 function prev(){if(!G)return;ac();silence();const{out}=dn(),t=ctx.currentTime+.1,b=60/S.bpm;out.forEach(n=>note(G.inst,n.p,t+n.s*b,n.l*b,.95))}
 function closeDlg(){G=null;$('#dlg').hidden=true;if(ctx)silence()}
@@ -306,7 +342,8 @@ function applyG(){const{out}=dn(),off=Math.round(pos/S.grid)*S.grid,t={id:uid(),
 $('#dlg').addEventListener('click',e=>{const b=e.target.closest('button');if(!G||!b)return;const d=b.dataset;
  if(d.o){G.oct+=+d.o;showDlg();prev()}else if(d.s){G.steps+=+d.s;showDlg();prev()}
  else if(d.a=='prev')prev();else if(d.a=='no')closeDlg();else if(d.a=='ok')applyG()});
-$('#dlg').addEventListener('change',e=>{if(!G)return;const a=e.target.dataset.a,v=e.target.value;if(a=='fill'){S.fill=e.target.checked;save();conv()}else if(a=='inst'){G.inst=v;conv()}else{G[a]=+v;showDlg()}});
+$('#dlg').addEventListener('input',e=>{if(!G||e.target.dataset.a!='reps')return;G.reps=clamp(Math.round(+e.target.value)||1,1,64);$('#bars').textContent=(dn().L*G.reps/4).toFixed(1)});
+$('#dlg').addEventListener('change',e=>{if(!G)return;const a=e.target.dataset.a,v=e.target.value;if(a=='reps'){e.target.value=G.reps}else if(a=='fill'){S.fill=e.target.checked;save();conv()}else if(a=='inst'){G.inst=v;conv()}else{G[a]=+v;showDlg()}});
 
 /* ---------- CONTROLS ---------- */
 $('#key').innerHTML=NM.map((n,i)=>`<option value="${i}">Key of ${n}</option>`).join('');$('#ai').innerHTML=opts('piano');
@@ -315,7 +352,7 @@ $('#key').onchange=e=>{S.key=+e.target.value;save();render()};$('#sc').onchange=
 $('#gr').onchange=e=>{S.grid=+e.target.value;save()};$('#sn').onchange=e=>{S.snap=e.target.checked;save()};
 $('#bpm').onchange=e=>{S.bpm=clamp(+e.target.value||100,50,220);e.target.value=S.bpm;rebase();save()};
 $('#zm').oninput=e=>zoom(+e.target.value);$('#zi').onclick=()=>zoom(ppb*1.3);$('#zo').onclick=()=>zoom(ppb/1.3);
-$('#pl').onclick=play;$('#rw').onclick=()=>{pos=0;rebase();ed.scrollLeft=0;mv()};$('#rec').onclick=rec;
+$('#pl').onclick=play;$('#rw').onclick=()=>{pos=0;rebase();ed.scrollLeft=0;mv()};$('#rec').onclick=rec;$('#tch').onclick=()=>teachUI();
 $('#ff').onclick=()=>{pos=Math.max(0,...S.tracks.flatMap(t=>t.notes.map(n=>n.s+n.l)));rebase();mv();ed.scrollLeft=Math.max(0,pos*ppb-(ed.clientWidth-HW)/2)};
 $('#add').onclick=()=>{const t={id:uid(),inst:$('#ai').value,oct:0,mute:false,notes:[]};S.tracks.push(t);S.sel=t.id;save();render();ed.scrollTop=ed.scrollHeight};
 $('#hint').onclick=()=>$('#hint').remove();
