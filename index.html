@@ -43,13 +43,13 @@ button{cursor:pointer}button.on{background:var(--ac);color:#fff}
 #mm{position:fixed;z-index:60;background:var(--p2);border:1px solid var(--ln);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 8px 24px #000a}
 #mm[hidden]{display:none}#mm button{text-align:left;min-height:44px;padding:8px 16px;background:transparent;border:0;font-size:15px}
 #mm button.hv{background:var(--ac)}
-#dlg{position:fixed;inset:0;background:#000b;z-index:50;display:flex;align-items:center;justify-content:center;padding:14px}
-#dlg[hidden]{display:none}
+#dlg,#rcm{position:fixed;inset:0;background:#000b;z-index:50;display:flex;align-items:center;justify-content:center;padding:14px}
+#dlg[hidden],#rcm[hidden]{display:none}
 .cd{background:var(--p);border-radius:16px;padding:16px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px}
 .cd h3{margin:0;font-size:16px}.r{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}.cd .r button{flex:1}
 button:disabled{opacity:.4}
 </style></head><body>
-<div class="tb"><button id="sb" title="Scroll the timeline (no editing)" style="font-size:16px">↔️</button><button id="mb">✏️ Place ▾</button><button id="pl">▶</button><button id="rw" title="Back to start">⏮</button><button id="lp" title="Loop the song">🔁</button><span id="tm">1.1</span>
+<div class="tb"><button id="sb" title="Scroll the timeline (no editing)" style="font-size:16px">↔️</button><button id="mb">✏️ Place ▾</button><button id="pl">▶</button><button id="rw" title="Back to start">⏮</button><button id="ff" title="Go to end of track">⏭</button><button id="lp" title="Loop the song">🔁</button><span id="tm">1.1</span>
 <label>BPM<input id="bpm" type="number" min="50" max="220" style="width:64px"></label>
 <button id="rec">🎤 Hum</button><select id="rl"><option value="0">Hum: free</option><option value="4">Hum: 1 bar</option><option value="8">Hum: 2 bars</option><option value="16">Hum: 4 bars</option></select><span id="st"></span></div>
 <div class="tb"><select id="key"></select><select id="sc"><option value="maj">Major (happy)</option><option value="min">Minor (moody)</option><option value="pen">Pentatonic (can't sound wrong)</option><option value="all">All notes</option></select>
@@ -58,7 +58,7 @@ button:disabled{opacity:.4}
 <button id="zo">−</button><input type="range" id="zm" min="10" max="160" style="padding:0;width:90px"><button id="zi">＋</button>
 <select id="ai"></select><button id="add">Add track</button><button id="clr">🗑 Clear all</button><button id="smp">Load sample</button></div>
 <div id="hint">↔️ scrolls the timeline with no editing · hold the next button to choose ✏️ Place · 🧽 Delete · ✋ Move notes · drag the ruler to move the playhead · 🎤 hums into the selected track. <u>Got it</u></div>
-<div id="ed"></div><div id="dlg" hidden></div><div id="mm" hidden></div>
+<div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
 <script>
 const $=s=>document.querySelector(s),ed=$('#ed'),HW=132;
 const NM=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -217,16 +217,57 @@ function hum2notes(fr){const g=S.grid,b=bps(),out=[];let m=fr.map(x=>x.f?Math.ro
 function hum2drums(fr){const g=S.grid,b=bps(),out=[],seen={};if(!fr.length)return[];const mx=Math.max(...fr.map(x=>x.rms));if(mx<.02)return[];let last=-1;
  fr.forEach((x,i)=>{if(x.rms>mx*.3&&x.rms>(fr[i-1]?.rms||0)*1.5&&x.t-last>.1){last=x.t;const w=fr.slice(i,i+4),z=w.reduce((a,q)=>a+q.zcr,0)/w.length,f=w.find(q=>q.f)?.f||0;
   const p=z>.25?2:f&&f<170?0:f&&f<300?4:z<.08?0:1,s=Math.round(x.t*b/g)*g;if(!seen[p+'_'+s]){seen[p+'_'+s]=1;out.push({p,s,l:.25})}}});return out}
-async function rec(){if(R_)return endRec();const tr=cur();let stream;
+/* ---------- HUM RECORDER POPUP ---------- */
+let RC=null;
+const rcDur=()=>RC.fr.length?RC.fr[RC.fr.length-1].t:0,fmt=t=>Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0');
+async function rec(){if(RC)return;let stream;
  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch{st('Mic blocked – allow microphone access (needs https)');return}
- ac();stop();const an=ctx.createAnalyser();an.fftSize=2048;ctx.createMediaStreamSource(stream).connect(an);
- const spb=60/S.bpm,t1=ctx.currentTime+.15,ts=t1+4*spb,buf=new Float32Array(2048),fr=[];
- for(let i=0;i<4;i++)tn(t1+i*spb,i?1500:2000,1200,.3,.05);
- R_={stream,fr,iv:setInterval(()=>{const now=ctx.currentTime;if(now<ts){st('Get ready… '+Math.ceil((ts-now)/spb));return}
-  an.getFloatTimeDomainData(buf);const r=detect(buf);r.t=now-ts;fr.push(r);st(tr.inst=='drums'?'● Beatbox now…':'● Hum now '+(r.f?nm(Math.round(69+12*Math.log2(r.f/440))):'…'));
-  const L=+$('#rl').value;if(L&&r.t*bps()>=L)endRec()},20)};
- $('#rec').classList.add('on');$('#rec').textContent='⏹ Done'}
-function endRec(){const{iv,stream,fr}=R_;R_=null;clearInterval(iv);stream.getTracks().forEach(x=>x.stop());$('#rec').classList.remove('on');$('#rec').textContent='🎤 Hum';st('');openDlg(fr)}
+ ac();stop();const an=ctx.createAnalyser();an.fftSize=2048;const src=ctx.createMediaStreamSource(stream);src.connect(an);
+ const tap=ctx.createScriptProcessor(2048,1,1);src.connect(tap);tap.connect(ctx.destination);tap.onaudioprocess=rcTap;
+ RC={stream,an,src,tap,pcm:new Float32Array(0),w:null,node:null,buf:new Float32Array(2048),fr:[],cur:0,on:0,span:8,pre:0,iv:0,raf:0,last:0};
+ const m=$('#rcm');m.hidden=false;m.innerHTML=`<div class="cd"><h3>🎤 Record your hum</h3>
+ <canvas id="wv" style="width:100%;height:110px;background:#0004;border-radius:10px;touch-action:none"></canvas>
+ <div id="rs" style="color:var(--mu);min-height:20px"></div>
+ <div class="r"><button id="rs0" title="Back to start" aria-label="Back to start">⏮</button><button id="rp">▶ Play</button><button id="re" title="Go to end" aria-label="Go to end">⏭</button></div>
+ <div class="r"><button id="rb" class="on"></button><button id="rz">↺ Start over</button></div>
+ <div class="r"><button id="ru">Use this hum</button><button id="rx">Cancel</button></div></div>`;
+ const c=$('#wv'),dpr=window.devicePixelRatio||1;c.width=c.clientWidth*dpr;c.height=110*dpr;
+ const sc=e=>{const r=c.getBoundingClientRect();RC.cur=clamp((e.clientX-r.left)/r.width*RC.span,0,rcDur())};
+ c.onpointerdown=e=>{if(RC.on)return;rcHalt();c.setPointerCapture(e.pointerId);RC.drag=1;sc(e)};c.onpointermove=e=>{if(RC.drag)sc(e)};c.onpointerup=()=>RC.drag=0;
+ $('#rb').onclick=()=>RC.on?rcPause():rcStart();
+ $('#rz').onclick=()=>{rcPause();RC.fr=[];RC.cur=0;RC.pcm=new Float32Array(0)};
+ $('#rp').onclick=()=>RC.node?rcHalt():rcPlay();
+ $('#rs0').onclick=()=>rcJump(0);$('#re').onclick=()=>rcJump(rcDur());
+ $('#ru').onclick=()=>{rcPause();const fr=RC.fr;closeRec();fr.length?openDlg(fr):st('Nothing recorded')};
+ $('#rx').onclick=closeRec;rcDraw()}
+function rcTap(e){if(!RC||!RC.on)return;const d=e.inputBuffer.getChannelData(0),sr=ctx.sampleRate;let i=0;
+ if(RC.w===null){const off=Math.round((ctx.currentTime-RC.start)*sr)-d.length;if(off+d.length<=0)return;i=Math.max(0,-off);RC.w=Math.round(RC.base*sr)+Math.max(0,off)}
+ const end=RC.w+d.length-i;if(end>RC.pcm.length){const n=new Float32Array(Math.max(end,RC.pcm.length*2,sr*10));n.set(RC.pcm);RC.pcm=n}
+ RC.pcm.set(d.subarray(i),RC.w);RC.w=end}
+function rcPlay(){rcPause();const sr=ctx.sampleRate,dur=rcDur(),len=Math.min(RC.pcm.length,Math.round(dur*sr));if(!len)return;
+ if(RC.cur>=dur-.05)RC.cur=0;const b=ctx.createBuffer(1,len,sr);b.getChannelData(0).set(RC.pcm.subarray(0,len));
+ const n=ctx.createBufferSource();n.buffer=b;n.connect(ctx.destination);RC.p0=ctx.currentTime-RC.cur;
+ n.onended=()=>{if(RC&&RC.node===n){RC.node=null;RC.cur=dur}};RC.node=n;n.start(0,RC.cur)}
+function rcHalt(){if(!RC||!RC.node)return;const n=RC.node;RC.node=null;n.stop();n.disconnect()}
+function rcJump(t){const was=!!RC.node;rcPause();RC.cur=t;if(was&&t<rcDur())rcPlay()}
+function rcStart(){rcHalt();RC.w=null;const spb=60/S.bpm,beats=RC.cur<.01?4:1,t1=ctx.currentTime+.15;RC.fr=RC.fr.filter(f=>f.t<RC.cur-1e-6);
+ for(let i=0;i<beats;i++)tn(t1+i*spb,i?1500:2000,1200,.3,.05);
+ RC.start=t1+beats*spb;RC.base=RC.cur;RC.on=1;RC.iv=setInterval(rcTick,20)}
+function rcTick(){const now=ctx.currentTime,spb=60/S.bpm;if(now<RC.start){RC.pre=Math.ceil((RC.start-now)/spb);return}RC.pre=0;
+ RC.an.getFloatTimeDomainData(RC.buf);const r=detect(RC.buf);r.t=RC.base+(now-RC.start);RC.fr.push(r);RC.cur=r.t;RC.last=r.f;
+ const L=+$('#rl').value;if(L&&r.t*bps()>=L)rcPause()}
+function rcPause(){if(!RC)return;rcHalt();clearInterval(RC.iv);RC.on=0;RC.pre=0}
+function closeRec(){if(!RC)return;rcPause();cancelAnimationFrame(RC.raf);RC.stream.getTracks().forEach(x=>x.stop());RC.src.disconnect();RC.tap.onaudioprocess=null;RC.tap.disconnect();RC=null;$('#rcm').hidden=true}
+function rcDraw(){if(!RC)return;if(RC.node)RC.cur=clamp(ctx.currentTime-RC.p0,0,rcDur());const c=$('#wv'),g=c.getContext('2d'),W=c.width,H=c.height,dpr=W/c.clientWidth,dur=rcDur();
+ RC.span=Math.max(8,dur+2);const pps=W/RC.span,mid=H/2,cut=!RC.on&&RC.cur<dur-.01;g.clearRect(0,0,W,H);
+ g.font=10*dpr+'px system-ui';g.fillStyle='#8b93a7';g.strokeStyle='#ffffff18';g.lineWidth=1;
+ for(let t=0;t<=RC.span;t++){g.beginPath();g.moveTo(t*pps,0);g.lineTo(t*pps,H);g.stroke();g.fillText(t+'s',t*pps+3,H-4)}
+ for(const f of RC.fr){const h=Math.max(2*dpr,Math.min(1,Math.sqrt(f.rms)*2.4)*H*.9);g.fillStyle=cut&&f.t>RC.cur?'#ff7a5944':f.f?'#ff7a59':'#8b93a7';g.fillRect(f.t*pps,mid-h/2,Math.max(1.5,pps*.02),h)}
+ const x=RC.cur*pps;g.fillStyle='#fff';g.fillRect(x-1,0,2*dpr,H);g.beginPath();g.arc(x,8*dpr,6*dpr,0,7);g.fill();
+ $('#rb').textContent=RC.on?'⏸ Pause':!dur?'⏺ Record':cut?'⏺ Record from here':'⏺ Continue';$('#ru').disabled=!dur;
+ $('#rp').textContent=RC.node?'⏸ Pause':'▶ Play';['#rp','#rs0','#re'].forEach(q=>$(q).disabled=!dur||!!RC.on);
+ $('#rs').textContent=RC.pre?'Get ready… '+RC.pre:RC.on?'● Hum now '+(RC.last?nm(Math.round(69+12*Math.log2(RC.last/440))):'…')+' · '+fmt(RC.cur):!dur?'Tap Record, then hum a tune':RC.node?'▶ Playing '+fmt(RC.cur)+' / '+fmt(dur):cut?'At '+fmt(RC.cur)+' – recording now replaces everything after this point':'Paused at '+fmt(RC.cur)+' · drag the waveform to pick a spot';
+ RC.raf=requestAnimationFrame(rcDraw)}
 
 /* ---------- HUM PREVIEW DIALOG ---------- */
 let G=null;
@@ -266,6 +307,7 @@ $('#gr').onchange=e=>{S.grid=+e.target.value;save()};$('#sn').onchange=e=>{S.sna
 $('#bpm').onchange=e=>{S.bpm=clamp(+e.target.value||100,50,220);e.target.value=S.bpm;rebase();save()};
 $('#zm').oninput=e=>zoom(+e.target.value);$('#zi').onclick=()=>zoom(ppb*1.3);$('#zo').onclick=()=>zoom(ppb/1.3);
 $('#pl').onclick=play;$('#rw').onclick=()=>{pos=0;rebase();ed.scrollLeft=0;mv()};$('#rec').onclick=rec;
+$('#ff').onclick=()=>{pos=Math.max(0,...S.tracks.flatMap(t=>t.notes.map(n=>n.s+n.l)));rebase();mv();ed.scrollLeft=Math.max(0,pos*ppb-(ed.clientWidth-HW)/2)};
 $('#add').onclick=()=>{const t={id:uid(),inst:$('#ai').value,oct:0,mute:false,notes:[]};S.tracks.push(t);S.sel=t.id;save();render();ed.scrollTop=ed.scrollHeight};
 $('#hint').onclick=()=>$('#hint').remove();
 $('#lp').onclick=()=>{S.loop=!S.loop;$('#lp').classList.toggle('on',S.loop);save()};
