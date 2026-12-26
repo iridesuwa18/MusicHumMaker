@@ -745,20 +745,33 @@ async function renderNotes(inst,notes){ac();const sr=ctx.sampleRate,end=notes.re
  try{ctx=off;graph();for(const n of notes)note(inst,n.p,.05+n.s/bps(),n.l/bps(),.9)}finally{[ctx,bus,comp,cv,nb]=keep}
  return(await off.startRendering()).getChannelData(0)}
 const findHum=(name,skip)=>Object.keys(HM).find(k=>k!=skip&&HM[k].name.trim().toLowerCase()==name.toLowerCase());
-// asks for a name; a taken name can only be used by replacing that hum
-function askName(){let k=Object.keys(HM).length+1;while(findHum('My hum '+k))k++;let v='My hum '+k;
- for(;;){v=prompt('Name this hum',v);if(!v||!v.trim())return null;const name=v.trim().slice(0,30),old=findHum(name);
-  if(!old||confirm('"'+HM[old].name+'" already exists. Replace it?'))return{name,old}}}
-function previewHum(name,notes,audio,sr,replacing){return new Promise(res=>{const el=document.createElement('div');el.style.cssText='position:fixed;inset:0;z-index:9000;background:#000c;display:grid;place-items:center;padding:16px';
- const ps=notes.map(n=>n.p),lo=Math.min(...ps),hi=Math.max(...ps),end=Math.max(...notes.map(n=>n.s+n.l)),h=Math.max(8,hi-lo+1);
- el.innerHTML=`<div style="background:#1d1f27;color:#fff;border-radius:12px;padding:16px;width:100%;max-width:420px;font:15px system-ui"><h3 style="margin:0 0 8px">${esc(name)}</h3><div>${notes.length} notes · 1 loop</div>
- <svg viewBox="0 0 100 ${h}" preserveAspectRatio="none" style="display:block;width:100%;height:120px;margin:10px 0;background:#0006;border-radius:8px">${notes.map(n=>`<rect x="${n.s/end*100}" y="${hi-n.p}" width="${Math.max(.8,n.l/end*100-.4)}" height="1" fill="#6c8cff"/>`).join('')}</svg>
- <div style="display:flex;gap:8px"><button data-v="play">▶ Play</button><button data-v="no" style="margin-left:auto">Cancel</button><button data-v="yes" class="on">${replacing?'Replace':'Save'}</button></div></div>`;
- el.onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(v=='play')return playBuf(audio,sr);stopPreview();el.remove();res(v=='yes')};document.body.append(el)})}
+// save screen: name the hum, or pick one of your hums to compare with and replace
+const roll=ns=>{if(!ns.length)return'';const ps=ns.map(n=>n.p),hi=Math.max(...ps),h=Math.max(8,hi-Math.min(...ps)+1),end=Math.max(...ns.map(n=>n.s+n.l));return`<svg viewBox="0 0 100 ${h}" preserveAspectRatio="none" style="display:block;width:100%;height:64px;margin:4px 0;background:#0006;border-radius:8px">${ns.map(n=>`<rect x="${n.s/end*100}" y="${hi-n.p}" width="${Math.max(.8,n.l/end*100-.4)}" height="1" fill="#6c8cff"/>`).join('')}</svg>`};
+const sameNotes=(a,b)=>{const k=ns=>JSON.stringify(ns.map(n=>[n.p,Math.round(n.s*100),Math.round(n.l*100)]).sort());return k(a)==k(b)};
+function pickHum(notes,audio,sr,suggest){return new Promise(res=>{const el=document.createElement('div');el.style.cssText='position:fixed;inset:0;z-index:9000;background:#000c;display:grid;place-items:center;padding:12px';
+ let k=Object.keys(HM).length+1;while(findHum('My hum '+k))k++;
+ let sel=suggest?findHum(suggest)||findHum(suggest.replace(/ \(polished\)$/,''))||null:null,my=0;
+ el.innerHTML=`<div style="background:#1d1f27;color:#fff;border-radius:12px;padding:14px;width:100%;max-width:420px;max-height:92vh;overflow:auto;font:14px system-ui"><h3 style="margin:0 0 8px">Save hum</h3>
+ <label>Name <input id="hn" maxlength="30" style="width:100%;box-sizing:border-box"></label><div style="margin-top:8px"><b>New version</b> · ${notes.length} notes ${roll(notes)}<button data-v="new">▶ Play new</button></div><div id="ho"></div>
+ <div style="margin:10px 0 4px"><b>Your hums</b> (tap one to compare or replace)</div><div id="hl" style="display:grid;gap:4px;max-height:160px;overflow:auto"></div><div id="hw" style="color:#ffb340;margin-top:6px"></div>
+ <div style="display:flex;gap:8px;margin-top:10px"><button data-v="no">Cancel</button><button data-v="yes" class="on" style="margin-left:auto"></button></div></div>`;
+ const q=x=>el.querySelector(x),name=q('#hn');
+ const draw=()=>{q('#hl').innerHTML=Object.entries(HM).sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([id,h])=>`<button data-id="${id}" class="${id==sel?'on':''}" style="text-align:left">${esc(h.name)}</button>`).join('')||'<div>No saved hums yet.</div>';
+  const o=sel&&HM[sel],ns=o?firstLoop(o.notes):[];q('#ho').innerHTML=o?`<div style="margin-top:8px"><b>Saved: ${esc(o.name)}</b> · ${ns.length} notes${sameNotes(ns,notes)?' · same notes as new':''} ${roll(ns)}<button data-v="old">▶ Play saved</button></div>`:'';
+  const clash=findHum(name.value.trim(),sel);q('#hw').textContent=clash?'Another hum already has that name.':'';q('[data-v=yes]').textContent=sel?'Replace':'Save as new';q('[data-v=yes]').disabled=!name.value.trim()||!!clash};
+ name.value=sel?HM[sel].name:suggest||'My hum '+k;
+ name.oninput=()=>{const m=findHum(name.value.trim());if(m)sel=m;else if(sel&&findHum(name.defaultValue)==sel)sel=null;draw();name.defaultValue=sel?HM[sel].name:''};
+ name.defaultValue=sel?HM[sel].name:'';name.value=sel?HM[sel].name:suggest||'My hum '+k;draw();
+ el.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;
+  if(b.dataset.id){stopPreview();my++;if(sel==b.dataset.id){sel=null;name.value=suggest&&!findHum(suggest)?suggest:'My hum '+k}else{sel=b.dataset.id;name.value=HM[sel].name}name.defaultValue=sel?name.value:'';const top=q('#hl').scrollTop;draw();q('#hl').scrollTop=top}
+  else if(v=='new'){my++;playBuf(audio,sr)}
+  else if(v=='old'){const t=++my,h=HM[sel];stopPreview();try{const bytes=await getWav('hums',sel+'-final');if(!bytes)return alert('Audio not found.');const a=await decode(bytes);if(t==my&&el.isConnected)playBuf(a.getChannelData(0),a.sampleRate,h.notes.some(n=>n.r)?.05+h.period*60/h.bpm:0)}catch(x){alert('Could not play: '+x.message)}}
+  else{my++;stopPreview();el.remove();res(v=='yes'?{name:name.value.trim().slice(0,30),old:sel||undefined}:null)}};
+ document.body.append(el)})}
 let keeping=false;
-async function keepHum(inst,notes,period,rec,onSave,auto){if(keeping||!notes.length)return;const a=auto||askName();if(!a)return;keeping=true;let job;
+async function keepHum(inst,notes,period,rec,onSave,auto,suggest){if(keeping||!notes.length)return;let a=auto;keeping=true;let job;
  try{ac();stop();stopPreview();const sr=ctx.sampleRate,audio=await renderNotes(inst,notes);
-  if(!auto&&!await previewHum(a.name,notes,audio,sr,a.old))return;
+  if(!a&&!(a=await pickHum(notes,audio,sr,suggest)))return;
   onSave?.(a.name);
   job=Prog('Saving hum');job.set(.1,'Saving on this phone…');await paint();
   const id=a.old||'h_'+uid(),had=a.old&&!HM[id].norec,fin=half(audio,sr),meta={name:a.name,inst,bpm:S.bpm,notes,period,norec:!rec},online=GH.repo&&GH.token;
@@ -775,12 +788,14 @@ const firstLoop=ns=>{const c=Math.min(...ns.map(n=>n.c||n.r||0));return ns.filte
 function humData(){const{out,L}=dn(),sr=ctx.sampleRate;return[G.inst,firstLoop(out).map(n=>({p:n.p,s:n.s,l:n.l,r:0})),L,G.pcm?half(G.pcm,sr):null]}
 // Add to timeline, then offer to save a hum that hasn't been saved
 function addHum(){const data=G.saved?null:humData();applyG();const g=S.tracks.find(t=>t.id==S.sel)?.notes[0]?.g;if(data&&confirm("You haven't saved this hum. Save it to My hums too?"))keepHum(...data,name=>nameGroup(g,name))}
+// a renamed hum keeps the same label on the open timeline
+function renameOnTimeline(was,name){let hit=0;for(const t of S.tracks)for(const n of t.notes)if(n.gn==was){n.gn=name;hit=1}if(hit){save();render();selUI()}}
 function nameGroup(g,name){const ns=S.tracks.flatMap(t=>t.notes.filter(n=>n.g==g));if(!ns.length)return;for(const n of ns)n.gn=name;save();render();selUI()}
-function saveHum(){if(!G)return;const h=G;return keepHum(...humData(),name=>h.saved=name)}
+function saveHum(){if(!G)return;const h=G;return keepHum(...humData(),name=>h.saved=name,null,h.saved)}
 const pickedGroups=()=>[...new Set(picked().map(n=>n.g).filter(Boolean))];
 async function saveFromTimeline(){const g=pickedGroups()[0],t=S.tracks.find(t=>t.notes.some(n=>n.g==g));if(!t)return;
  const all=t.notes.filter(n=>n.g==g),ns=firstLoop(all),at=Math.min(...ns.map(n=>n.s));
- return keepHum(t.inst,ns.map(n=>({p:n.p,s:n.s-at,l:n.l,r:0})),unitOf(all)-(all[0].gap||0),await local('takes/'+g),name=>nameGroup(g,name))}
+ return keepHum(t.inst,ns.map(n=>({p:n.p,s:n.s-at,l:n.l,r:0})),unitOf(all)-(all[0].gap||0),await local('takes/'+g),name=>nameGroup(g,name),null,/^Hum \d+$/.test(all[0].gn||'')?'':all[0].gn)}
 $('#shm').onclick=saveFromTimeline;
 /* ---------- POLISH: music-theory clean-up, no AI ---------- */
 function findKey(){const w=Array(12).fill(0);for(const t of S.tracks)if(t.inst!='drums')for(const n of t.notes)w[n.p%12]+=n.l;
@@ -851,7 +866,7 @@ async function savePolished(before){const seen=new Set(),todo=[];
   const ns=firstLoop(h.all),at=Math.min(...ns.map(q=>q.s)),notes=ns.map(q=>({p:q.p,s:q.s-at,l:q.l,r:0})),per=unitOf(h.all)-(h.all[0].gap||0);
   if(h.old){saved.add(h.base);const name=h.base.slice(0,19)+' (polished)',rec=h.take||(HM[h.old].norec?null:await getWav('hums',h.old).catch(()=>null));
    await keepHum(h.t.inst,notes,per,rec,v=>nameGroup(h.g,v),{name,old:findHum(name)})}
-  else if(confirm('"'+(h.all[0].gn||'Hum')+'" is not saved yet. Save it to My hums?'))await keepHum(h.t.inst,notes,per,h.take,v=>nameGroup(h.g,v))}}
+  else if(confirm('"'+(h.all[0].gn||'Hum')+'" is not saved yet. Save it to My hums?'))await keepHum(h.t.inst,notes,per,h.take,v=>nameGroup(h.g,v),null,/^Hum \d+$/.test(h.base)?'':h.base)}}
 function polishUI(strength=.6,harm=true,fills=true,back=true,vary=true,base){if(!S.tracks.some(t=>t.notes.length))return alert('Add some notes first.');stop();
  const orig=S,{song,c}=polishSong(strength,harm,fills,back,vary,base),m=document.createElement('div');m.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:8000;max-width:420px;margin:auto';
  const old=new Map(orig.tracks.flatMap(t=>t.notes.map(n=>[n.id,n]))),diff=song.tracks.flatMap(t=>t.notes.filter(n=>{const w=old.get(n.id);return!w||w.p!=n.p||w.s!=n.s}).map(n=>({n,t,w:old.get(n.id)})));
@@ -884,7 +899,7 @@ function humsUI(){const m=$('#rcm');m.hidden=false;
  $('#hq').onclick=()=>m.hidden=true;
  on('p',async k=>{try{ac();stopPreview();const my=pvId;const b=await getWav('hums',k);if(!b)return ghSay('Audio not found.');const a=await decode(b),h=HM[k.replace('-final','')];if(my==pvId)playBuf(a.getChannelData(0),a.sampleRate,k.endsWith('-final')&&h?.notes.some(n=>n.r)?.05+h.period*60/h.bpm:0)}catch(e){ghSay('Could not play: '+e.message)}});
  on('a',id=>{const h=HM[id],inst=I[h.inst]?h.inst:'piano',at=Math.round(pos/S.grid)*S.grid,t={id:uid(),inst,oct:0,mute:false,notes:[]},g=uid();t.notes=h.notes.map(n=>({...n,id:uid(),s:n.s+at,g,gn:h.name,c:n.r||0,per:h.period}));S.tracks.push(t);S.sel=t.id;save();render();m.hidden=true;ed.scrollTop=ed.scrollHeight});
- on('n',id=>{const v=prompt('New name',HM[id].name);if(!v||!v.trim())return;if(findHum(v.trim().slice(0,30),id))return alert('Another hum already has that name.');HM[id].name=v.trim().slice(0,30);saveHM();humsUI();const{gh,...meta}=HM[id];
+ on('n',id=>{const v=prompt('New name',HM[id].name);if(!v||!v.trim())return;if(findHum(v.trim().slice(0,30),id))return alert('Another hum already has that name.');const was=HM[id].name;HM[id].name=v.trim().slice(0,30);saveHM();humsUI();renameOnTimeline(was,HM[id].name);const{gh,...meta}=HM[id];
   const job=Prog('Renaming hum');if(!GH.token)return job.done('Saved on this phone ✓');job.set(.3,'Updating GitHub…');ghQ=ghQ.then(()=>ghWrite(`hums/${id}.json`,new TextEncoder().encode(JSON.stringify(meta)))).then(()=>job.done('Saved to GitHub ✓')).catch(e=>{ghSay('Rename failed on GitHub: '+e.message);job.fail('GitHub rename failed')})});
  on('d',id=>{if(!confirm('Delete '+HM[id].name+' and its audio?'))return;delete HM[id];saveHM();putWav('hums',id,null);delete MINE['hums/'+id+'-final'];local('hums/'+id+'-final',null);
   if(GH.token){const job=Prog('Removing finished audio');job.set(.3,'Updating GitHub…');ghQ=ghQ.then(()=>ghWrite(`hums/${id}-final.wav`,null)).then(()=>job.done('Removed ✓')).catch(e=>{ghSay('Delete failed on GitHub: '+e.message);job.fail('GitHub delete failed')})}humsUI()})}
