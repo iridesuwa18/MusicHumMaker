@@ -87,7 +87,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 <section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
 <section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="tls">☁️ Save timeline</button><button id="tll">📂 My timelines</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
-<div id="selbar" hidden><b id="sc0"></b><div class="row1"><button data-tab="smv">↔️<small>Move</small></button><button data-tab="slp">🔁<small>Loop</small></button><button id="sa">☑️<small>All</small></button><button id="shm" hidden>💾<small>Save</small></button><button data-x="del">🗑️<small>Delete</small></button><button data-x="none">✅<small>Done</small></button></div><div id="smv" class="pn" hidden><button data-x="left">◀ Earlier</button><button data-x="right">Later ▶</button><label class="w">Step size <select id="mst"><option value="1">1 beat</option><option value="0.5">1/2 beat</option><option value="0.25" selected>1/4 beat</option><option value="0.125">1/8 beat</option><option value="0.0625">1/16 beat</option><option value="0.01">Free (fine)</option></select></label><label class="w">Line up with <select id="al"></select></label><button data-x="as">Same start</button><button data-x="ae">Right after</button></div><div id="slp" class="pn" hidden><label>Extra loops <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric"></label><label>Gap (beats) <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal"></label><button data-x="loop" class="w">🔁 Add loops</button><div id="gp" class="w"><label>Change gap (beats) <input id="eg" type="number" step="0.25" inputmode="text"></label><button data-x="gap">Apply</button></div></div></div>
+<div id="selbar" hidden><b id="sc0"></b><div class="row1"><button data-tab="smv">↔️<small>Move</small></button><button data-tab="slp">🔁<small>Loop</small></button><button id="sa">☑️<small>All</small></button><button id="shm" hidden>💾<small>Save</small></button><button data-x="del">🗑️<small>Delete</small></button><button data-x="none">✅<small>Done</small></button></div><div id="smv" class="pn" hidden><button data-x="left">◀ Earlier</button><button data-x="right">Later ▶</button><label class="w">Step size <select id="mst"><option value="1">1 beat</option><option value="0.5">1/2 beat</option><option value="0.25" selected>1/4 beat</option><option value="0.125">1/8 beat</option><option value="0.0625">1/16 beat</option><option value="0.01">Free (fine)</option></select></label><label class="w">Line up with <select id="al"></select></label><button data-x="as">Match first note</button><button data-x="ae">Right after</button></div><div id="slp" class="pn" hidden><label>Extra loops <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric"></label><label>Gap (beats) <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal"></label><button data-x="loop" class="w">🔁 Add loops</button><div id="gp" class="w"><label>Change gap (beats) <input id="eg" type="number" step="0.25" inputmode="text"></label><button data-x="gap">Apply</button></div></div></div>
 <div id="rul"></div><div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
 <script>
 const $=s=>document.querySelector(s),ed=$('#ed'),HWF=()=>document.body.classList.contains('mini')?44:132;let HW=132;
@@ -326,7 +326,7 @@ function markAll(){for(const t of S.tracks){const b=document.querySelector(`.row
 const loopsOf=()=>{const g=new Set(picked().map(n=>n.g).filter(Boolean));return S.tracks.flatMap(t=>t.notes.filter(n=>g.has(n.g)))};
 function selUI(){markAll();{const ln=loopsOf(),x=ln.find(n=>n.c);$('#gp').hidden=!x;if(x&&document.activeElement!=$('#eg'))$('#eg').value=x.gap||0}S.tracks.forEach(t=>{const L=document.querySelector(`.row[data-id="${t.id}"] .lane`);if(L)drawN(L,t)});
  const n=picked().length;$('#selbar').hidden=mode!='sel';$('#shm').hidden=!!ED||pickedGroups().length!=1;$('#sc0').textContent=n?'Selected: '+n+' notes · '+S.tracks.map((t,i)=>{const ns=t.notes.filter(q=>SEL.has(q.id));if(!ns.length)return'';const g=[...new Set(ns.map(q=>q.gn).filter(Boolean))];return'Track '+(i+1)+' '+I[t.inst].n+(g.length?' ('+g.join(', ')+')':'')}).filter(Boolean).join(' · '):'Select mode: tap a note, or hold and drag a box. Tap Done to leave.';if(!n)showTab('');
- {const a=$('#al'),v=a.value;a.innerHTML=S.tracks.flatMap((t,i)=>inOrder(t).filter(([,ns])=>ns.some(q=>!SEL.has(q.id))).map(([g,ns])=>`<option value="${t.id}|${g}">Track ${i+1}: ${esc(ns[0].gn||'Group')}</option>`)).join('')||'<option value="">No other group</option>';if([...a.options].some(o=>o.value==v))a.value=v}
+ {const a=$('#al'),v=a.value;a.innerHTML=S.tracks.flatMap((t,i)=>{const free=ns=>ns.some(q=>!SEL.has(q.id));return free(t.notes)?[`<option value="${t.id}|">Track ${i+1} ${I[t.inst].n}: first note</option>`,...inOrder(t).filter(([,ns])=>free(ns)).map(([g,ns])=>`<option value="${t.id}|${g}">Track ${i+1}: ${esc(ns[0].gn||'Group')}</option>`)]:[]}).join('')||'<option value="">Nothing to line up with</option>';if([...a.options].some(o=>o.value==v))a.value=v}
  $('#selbar').querySelectorAll('[data-x],[data-tab]').forEach(b=>b.disabled=!n&&b.dataset.x!='none')}
 function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null,hold=0,hx=0,hy=0;
  L.addEventListener('touchmove',e=>{if(d)e.preventDefault()},{passive:false});
@@ -354,7 +354,7 @@ const showTab=id=>document.querySelectorAll('#selbar .pn').forEach(q=>{q.hidden=
 document.querySelectorAll('#selbar [data-tab]').forEach(b=>b.onclick=()=>showTab($('#'+b.dataset.tab).hidden?b.dataset.tab:''));
 $('#sa').onclick=()=>{SEL=new Set(S.tracks.flatMap(t=>t.notes.map(n=>n.id)));selUI()};
 $('#selbar').onclick=e=>{const x=e.target.closest('button')?.dataset.x;if(!x)return;let msg='';
- if(x=='as'||x=='ae'){const[ti,g]=$('#al').value.split('|'),t=S.tracks.find(t=>t.id==ti),ref=t?.notes.filter(n=>n.g==g&&!SEL.has(n.id)),ns=picked();
+ if(x=='as'||x=='ae'){const[ti,g]=$('#al').value.split('|'),t=S.tracks.find(t=>t.id==ti),ref=t?.notes.filter(n=>(!g||n.g==g)&&!SEL.has(n.id)),ns=picked();
   if(!ref?.length)return;const to=x=='as'?Math.min(...ref.map(n=>n.s)):t.inst=='drums'?barZ(ref):Math.max(...ref.map(n=>n.s+n.l)),d=to-Math.min(...ns.map(n=>n.s));for(const n of ns)n.s+=d;for(const o of S.tracks)overlap(o,o.notes.filter(n=>SEL.has(n.id)));msg='Lined up at beat '+(+(to+1).toFixed(2))}
  if(x=='left'||x=='right'){const ns=picked(),k=+$('#mst').value,d=x=='right'?k:-Math.min(k,...ns.map(n=>n.s));for(const n of ns)n.s+=d;for(const o of S.tracks)overlap(o,o.notes.filter(n=>SEL.has(n.id)))}
  if(x=='gap'){const v=clamp(+$('#eg').value||0,-16,64);for(const n of loopsOf()){n.s=Math.max(0,n.s+(n.c||0)*(v-(n.gap||0)));n.gap=v}msg='Loop gap set to '+v+' beats'}
@@ -613,12 +613,12 @@ function showDlg(){const g=G,dr=g.inst=='drums',{out,L}=dn(),ps=out.map(n=>n.p),
  <div class="r"><button data-a="prev" ${ok?'':'disabled'}>▶ Preview</button><button data-a="ok" class="on" ${ok?'':'disabled'}>Add to timeline</button><button data-a="no">Discard</button></div></div>`}
 function prev(){if(!G)return;ac();silence();const{out}=dn(),t=ctx.currentTime+.1,b=60/S.bpm;out.forEach(n=>note(G.inst,n.p,t+n.s*b,n.l*b,.95));if(G.ref&&G.hearref!==false)playRef(G.ref,0,G.ref.dur,.1)}
 function closeDlg(){G=null;$('#dlg').hidden=true;if(ctx)silence()}
-function applyG(){const{out,L:per}=dn(),off=G.ref?.type=='song'?0:Math.round(pos/S.grid)*S.grid,t={id:uid(),inst:G.inst,oct:0,mute:false,notes:[]},g=uid(),gn=groupName('Hum');t.notes=out.map(n=>({id:uid(),p:n.p,s:n.s+off,l:n.l,g,gn,c:n.r||0,per}));
+function applyG(){const{out,L:per}=dn(),off=G.ref?.type=='song'?0:Math.round(pos/S.grid)*S.grid,t={id:uid(),inst:G.inst,oct:0,mute:false,notes:[]},g=uid(),gn=G.saved||groupName('Hum');t.notes=out.map(n=>({id:uid(),p:n.p,s:n.s+off,l:n.l,g,gn,c:n.r||0,per}));
  if(t.inst!='drums'){const ps=out.map(n=>n.p).sort((a,b)=>a-b),{lo,hi}=I[t.inst];t.oct=clamp(Math.round((ps[ps.length>>1]-(lo+hi)/2)/12),-2,2)}
  if(G.pcm){const sr=ctx.sampleRate;local('takes/'+g,half(G.pcm,sr))}S.tracks.push(t);if(G.withref&&G.ref?.type=='hum'){const P=G.ref.period,rg=uid(),gn=HM[G.ref.id]?.name||'Reference',times=Math.max(1,Math.round(per*G.reps/P));S.tracks.push({id:uid(),inst:G.ref.ev[0].inst,oct:0,mute:false,notes:Array.from({length:times},(_,c)=>G.ref.ev.map(e=>({id:uid(),p:e.p,s:e.s*bps()+off+c*P,l:e.l*bps(),g:rg,gn,c,per:P}))).flat()})}S.sel=t.id;closeDlg();save();render();ed.scrollTop=ed.scrollHeight;ed.scrollLeft=Math.max(0,off*ppb-40)}
 $('#dlg').addEventListener('click',e=>{const b=e.target.closest('button');if(!G||!b)return;const d=b.dataset;
  if(d.o){G.oct+=+d.o;showDlg();prev()}else if(d.s){G.steps+=+d.s;showDlg();prev()}
- else if(d.a=='prev')prev();else if(d.a=='save')saveHum();else if(d.a=='edit')editOpen();else if(d.a=='no')closeDlg();else if(d.a=='ok')applyG()});
+ else if(d.a=='prev')prev();else if(d.a=='save')saveHum();else if(d.a=='edit')editOpen();else if(d.a=='no')closeDlg();else if(d.a=='ok')addHum()});
 $('#dlg').addEventListener('input',e=>{if(!G)return;if(e.target.dataset.a=='spd'){const v=+e.target.value;if(v>=.1&&v<=16){G.spd=v;updLen()}return}if(e.target.dataset.a!='reps')return;G.reps=clamp(Math.round(+e.target.value)||1,1,64);updLen()});
 $('#dlg').addEventListener('change',e=>{if(!G)return;const a=e.target.dataset.a,v=e.target.value;if(a=='hearref'||a=='withref'){G[a]=e.target.checked;silence()}else if(a=='reps'){e.target.value=G.reps}else if(a=='spd'){e.target.value=G.spd}else if(G.edited&&(a=='fill'||a=='hold'||(a=='inst'&&(v=='drums')!=(G.inst=='drums')))&&!confirm('This rebuilds the notes from your recording and drops your edits. Continue?')){showDlg();return}
  if(a=='inst'&&G.edited&&(v=='drums')==(G.inst=='drums')){G.inst=v;showDlg();return}
@@ -748,9 +748,10 @@ function previewHum(name,notes,audio,sr,replacing){return new Promise(res=>{cons
  <div style="display:flex;gap:8px"><button data-v="play">▶ Play</button><button data-v="no" style="margin-left:auto">Cancel</button><button data-v="yes" class="on">${replacing?'Replace':'Save'}</button></div></div>`;
  el.onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(v=='play')return playBuf(audio,sr);stopPreview();el.remove();res(v=='yes')};document.body.append(el)})}
 let keeping=false;
-async function keepHum(inst,notes,period,rec){if(keeping||!notes.length)return;const a=askName();if(!a)return;keeping=true;let job;
+async function keepHum(inst,notes,period,rec,onSave){if(keeping||!notes.length)return;const a=askName();if(!a)return;keeping=true;let job;
  try{ac();stop();stopPreview();const sr=ctx.sampleRate,audio=await renderNotes(inst,notes);
   if(!await previewHum(a.name,notes,audio,sr,a.old))return;
+  onSave?.(a.name);
   job=Prog('Saving hum');job.set(.1,'Saving on this phone…');await paint();
   const id=a.old||'h_'+uid(),had=a.old&&!HM[id].norec,fin=half(audio,sr),meta={name:a.name,inst,bpm:S.bpm,notes,period,norec:!rec},online=GH.repo&&GH.token;
   HM[id]=meta;saveHM();MINE['hums/'+id+'-final']=fin;await local('hums/'+id+'-final',fin);
@@ -762,11 +763,16 @@ async function keepHum(inst,notes,period,rec){if(keeping||!notes.length)return;c
  finally{keeping=false}}
 // only the first loop is ever saved
 const firstLoop=ns=>{const c=Math.min(...ns.map(n=>n.c||n.r||0));return ns.filter(n=>(n.c||n.r||0)==c)};
-function saveHum(){if(!G)return;const{out,L}=dn(),sr=ctx.sampleRate;return keepHum(G.inst,firstLoop(out).map(n=>({p:n.p,s:n.s,l:n.l,r:0})),L,G.pcm?half(G.pcm,sr):null)}
+// what "Save hum" would store for the recording that is open now
+function humData(){const{out,L}=dn(),sr=ctx.sampleRate;return[G.inst,firstLoop(out).map(n=>({p:n.p,s:n.s,l:n.l,r:0})),L,G.pcm?half(G.pcm,sr):null]}
+// Add to timeline, then offer to save a hum that hasn't been saved
+function addHum(){const data=G.saved?null:humData();applyG();const g=S.tracks.find(t=>t.id==S.sel)?.notes[0]?.g;if(data&&confirm("You haven't saved this hum. Save it to My hums too?"))keepHum(...data,name=>nameGroup(g,name))}
+function nameGroup(g,name){const ns=S.tracks.flatMap(t=>t.notes.filter(n=>n.g==g));if(!ns.length)return;for(const n of ns)n.gn=name;save();render();selUI()}
+function saveHum(){if(!G)return;const h=G;return keepHum(...humData(),name=>h.saved=name)}
 const pickedGroups=()=>[...new Set(picked().map(n=>n.g).filter(Boolean))];
 async function saveFromTimeline(){const g=pickedGroups()[0],t=S.tracks.find(t=>t.notes.some(n=>n.g==g));if(!t)return;
  const all=t.notes.filter(n=>n.g==g),ns=firstLoop(all),at=Math.min(...ns.map(n=>n.s));
- return keepHum(t.inst,ns.map(n=>({p:n.p,s:n.s-at,l:n.l,r:0})),unitOf(all)-(all[0].gap||0),await local('takes/'+g))}
+ return keepHum(t.inst,ns.map(n=>({p:n.p,s:n.s-at,l:n.l,r:0})),unitOf(all)-(all[0].gap||0),await local('takes/'+g),name=>nameGroup(g,name))}
 $('#shm').onclick=saveFromTimeline;
 async function hmLoad(){if(!GH.repo)return;try{const list=await ghGet('hums');if(!list&&!await ghGet(''))return;const ids=(list||[]).filter(f=>f.name.endsWith('.json')).map(f=>f.name.slice(0,-5));
  for(const id of ids){const f=await ghGet(`hums/${id}.json`);HM[id]={...JSON.parse(new TextDecoder().decode(unb64(f.content))),gh:true}}
