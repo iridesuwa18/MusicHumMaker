@@ -213,9 +213,25 @@ function mv(){const x=HW+pos*ppb,ph=$('#ph'),pm=$('#pm');if(ph)ph.style.left=x+'
 const opts=s=>Object.entries(I).map(([k,v])=>`<option value="${k}" ${k==s?'selected':''}>${v.n}</option>`).join('');
 // one band per recording / loop copy; tap its label to select the whole group
 function groupBands(L,t){const G_={};for(const n of t.notes){if(!n.g)continue;const k=n.g+'/'+(n.c||0),b=G_[k]||(G_[k]={g:n.g,c:n.c||0,name:n.gn,a:n.s,z:n.s+n.l});b.a=Math.min(b.a,n.s);b.z=Math.max(b.z,n.s+n.l)}
- for(const b of Object.values(G_)){const d=document.createElement('div'),x=document.createElement('span');d.className='gr'+(b.c%2?' odd':'');d.style.cssText=`left:${b.a*ppb}px;width:${(b.z-b.a)*ppb}px`;x.textContent=b.name+(b.c?' · loop '+(b.c+1):'');
+ for(const b of Object.values(G_)){const d=document.createElement('div'),x=document.createElement('span');d.className='gr'+(b.c%2?' odd':'');d.style.cssText=`left:${b.a*ppb}px;width:${(b.z-b.a)*ppb}px`;const of=Object.values(G_).filter(q=>q.g==b.g).length;x.textContent=b.name+(of>1?' · '+(b.c+1)+'/'+of:'');
   x.onpointerdown=e=>e.stopPropagation();x.onclick=()=>{if(mode=='del')return;setMode('sel');SEL=new Set(t.notes.filter(n=>n.g==b.g).map(n=>n.id));selUI()};d.append(x);L.append(d)}}
 const groupName=kind=>kind+' '+(new Set(S.tracks.flatMap(t=>t.notes.filter(n=>n.gn?.startsWith(kind)).map(n=>n.g))).size+1);
+const groupsOf=t=>{const m=new Map();for(const n of t.notes)if(n.g){if(!m.has(n.g))m.set(n.g,[]);m.get(n.g).push(n)}return[...m]};
+const countOf=ns=>new Set(ns.map(n=>n.c||0)).size,loopN=t=>Math.max(0,...groupsOf(t).map(([,ns])=>countOf(ns)));
+// length of one loop including its gap, in beats
+function unitOf(ns){const first=c=>Math.min(...ns.filter(n=>(n.c||0)==c).map(n=>n.s)),cs=[...new Set(ns.map(n=>n.c||0))].sort((a,b)=>a-b),p=ns.find(n=>n.per);
+ if(p)return p.per+(p.gap||0);if(cs[1]!=null)return(first(cs[1])-first(cs[0]))/(cs[1]-cs[0]);return Math.max(1,Math.ceil((Math.max(...ns.map(n=>n.s+n.l))-first(cs[0])-.5)/4))*4}
+function setLoops(t,g,k){const ns=t.notes.filter(n=>n.g==g),u=unitOf(ns),cs=[...new Set(ns.map(n=>n.c||0))].sort((a,b)=>a-b),base=ns.filter(n=>(n.c||0)==cs[0]),drop=new Set(cs.slice(k));
+ t.notes=t.notes.filter(n=>n.g!=g||!drop.has(n.c||0));let c=cs[cs.length-1];
+ for(let i=cs.length;i<k;i++){c++;for(const n of base)t.notes.push({...n,id:uid(),c,s:n.s+(c-cs[0])*u})}
+ SEL.clear();save();render();selUI()}
+function loopCountUI(t){const m=$('#rcm'),list=groupsOf(t),at=b=>fmt(b/bps());m.hidden=false;
+ const others=g=>Math.max(0,...S.tracks.flatMap(x=>x.notes.filter(n=>n.g!=g).map(n=>n.s+n.l)));
+ m.innerHTML=`<div class="cd"><h3>🔁 Loops on this track</h3>${list.map(([g,ns],i)=>{const a=Math.min(...ns.map(n=>n.s)),z=a+unitOf(ns)*countOf(ns),o=others(g);return`<div class="r"><span style="flex:1 0 100%"><b>${esc(ns[0].gn||'Group')}</b>: ${countOf(ns)} loops of ${at(unitOf(ns))}<br>${at(a)} → ${at(z)}${o?' · rest of song ends '+at(o):''}</span><input type="number" min="1" max="64" inputmode="numeric" data-k="${i}" value="${countOf(ns)}" style="width:70px"><button data-set="${i}">Set loops</button><button data-fit="${i}" ${o>a?'':'disabled'}>Fit to song</button></div>`}).join('')||'<div>No grouped loops here. Notes added before grouping can be removed with Tool → Select.</div>'}<button id="kq">Done</button></div>`;
+ const go=(i,k)=>{setLoops(t,list[i][0],clamp(Math.round(k)||1,1,64));loopCountUI(t)};
+ m.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>go(b.dataset.set,+m.querySelector(`[data-k="${b.dataset.set}"]`).value));
+ m.querySelectorAll('[data-fit]').forEach(b=>b.onclick=()=>{const[g,ns]=list[b.dataset.fit],a=Math.min(...ns.map(n=>n.s));go(b.dataset.fit,Math.floor((others(g)-a)/unitOf(ns)+.01)||1)});
+ $('#kq').onclick=()=>m.hidden=true}
 function drawN(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums',f=document.createDocumentFragment();L.querySelectorAll('.n,.gr').forEach(e=>e.remove());groupBands(L,t);
  for(const n of t.notes){const d=document.createElement('div');d.className='n'+(dr?' d':'');d.dataset.id=n.id;if(SEL.has(n.id))d.classList.add('pick');if(n.id==ACT&&mode!='del'&&mode!='sel')d.classList.add('ed');
   d.style.cssText=`left:${n.s*ppb+(dr?2:0)}px;top:${ri(R,n.p,dr)*rh+1}px;width:${dr?rh-4:Math.max(8,n.l*ppb-1)}px;height:${rh-2}px;background:${n.c%2?`color-mix(in srgb,${I[t.inst].c} 45%,white)`:I[t.inst].c}`;f.append(d)}
@@ -228,7 +244,7 @@ function render(){const sl=ed.scrollLeft,stp=ed.scrollTop,T=curTot=total(),W=T*p
  const rm=$('#rul .rm'),setP=e=>{pos=Math.max(0,(e.clientX-rm.getBoundingClientRect().left)/ppb);rebase();mv()};
  rm.onpointerdown=e=>{rm.setPointerCapture(e.pointerId);D2=1;setP(e)};rm.onpointermove=e=>{if(D2)setP(e)};rm.onpointerup=rm.onpointercancel=()=>D2=0;
  for(const t of S.tracks){const R=rows(t),rh=RH(t),H=R.length*rh,dr=t.inst=='drums',row=document.createElement('div');row.className='row'+(t.id==S.sel?' sel':'');row.dataset.id=t.id;
-  row.innerHTML=`<div class="hd" style="height:${Math.min(H,240)}px"><button class="ic" data-a="side" title="Show track controls">${I[t.inst].n.split(' ')[0]}</button><select data-a="inst">${opts(t.inst)}</select><div class="bt">${dr?'':'<button data-a="dn" title="Octave down">▼</button><button data-a="up" title="Octave up">▲</button>'}<button data-a="vol" title="Volume">🎚</button><button data-a="mute" class="${t.mute?'on':''}" title="Mute">M</button><button data-a="all" title="Select all notes">All</button><button data-a="wipe" title="Clear this track's notes">🧹</button><button data-a="del" title="Delete track">✕</button></div></div>`;
+  row.innerHTML=`<div class="hd" style="height:${Math.min(H,240)}px"><button class="ic" data-a="side" title="Show track controls">${I[t.inst].n.split(' ')[0]}</button><select data-a="inst">${opts(t.inst)}</select><div class="bt">${dr?'':'<button data-a="dn" title="Octave down">▼</button><button data-a="up" title="Octave up">▲</button>'}<button data-a="loops" title="Number of loops">🔁${loopN(t)}</button><button data-a="vol" title="Volume">🎚</button><button data-a="mute" class="${t.mute?'on':''}" title="Mute">M</button><button data-a="all" title="Select all notes">All</button><button data-a="wipe" title="Clear this track's notes">🧹</button><button data-a="del" title="Delete track">✕</button></div></div>`;
   const L=document.createElement('div');L.className='lane';L.style.cssText=`width:${W}px;height:${H}px;background-size:${ppb}px 100%,${ppb*4}px 100%`;
   let bg='',h='<div class="ky">';R.forEach((m,i)=>{const top=i*rh,lab=dr?DR[m]:nm(m),c=dr?'':m%12==S.key?'tn':(S.scale=='all'&&[1,3,6,8,10].includes(m%12)?'bk':'');
    bg+=`<b class="${c}" style="top:${top}px;height:${rh}px"></b>`;h+=`<span style="top:${top}px;line-height:${rh}px">${lab}</span>`});
@@ -273,7 +289,7 @@ function bind(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';
   D=null;drawN(L,t);save();if(total()!=curTot)render()};
  L.onpointercancel=()=>{edgeStop();if(D&&D.mode=='new'&&D.n)t.notes=t.notes.filter(q=>q!==D.n);D=null;drawN(L,t)}}
 
-ed.addEventListener('click',e=>{const hd=e.target.closest('.hd');if(!hd)return;const t=S.tracks.find(x=>x.id==hd.parentNode.dataset.id);pick(t.id);const a=e.target.dataset.a;if(a=='side'){side();return}if(a=='vol')return mixUI();
+ed.addEventListener('click',e=>{const hd=e.target.closest('.hd');if(!hd)return;const t=S.tracks.find(x=>x.id==hd.parentNode.dataset.id);pick(t.id);const a=e.target.dataset.a;if(a=='side'){side();return}if(a=='vol')return mixUI();if(a=='loops')return loopCountUI(t);
  if(a=='all'){if(allOn(t))return setMode(prevMode);if(!t.notes.length)return st('This track has no notes to select');st('');setMode('sel');SEL=new Set(t.notes.map(n=>n.id));selUI();return}
  if(a=='wipe'){if(!t.notes.length||!confirm('Clear all notes from this track?'))return;t.notes.forEach(n=>SEL.delete(n.id));t.notes=[];save();render();selUI();return}
  if(a=='up'||a=='dn'){const d=a=='up'?1:-1;if(Math.abs(t.oct+d)>2)return;t.oct+=d;t.notes.forEach(n=>n.p+=12*d);const k=t.id+t.inst;if(t.notes.length)VS[k]=Math.max(0,VS[k]-d*SC[S.scale].length*RH(t));else delete VS[k]}
@@ -545,6 +561,9 @@ function conv(first){const g=G,dr=g.inst=='drums';g.raw=dr?hum2drums(g.fr):hum2n
  if(!dr&&g.raw.length){const ps=g.raw.map(n=>n.p).sort((a,b)=>a-b),med=ps[ps.length>>1],{lo,hi}=I[g.inst];g.oct=Math.round(((lo+hi)/2-med)/12)}
  if(first&&!g.raw.length&&!hum2drums(g.fr).length){G=null;st("Didn't catch anything – try humming a bit louder");return}
  showDlg()}
+function lenText(){const{L}=dn(),all=L*G.reps,off=G.ref?.type=='song'?0:Math.round(pos/S.grid)*S.grid,end=off+all,over=end-endB(),t=b=>fmt(b/bps());
+ return`Each loop ${t(L)} × ${G.reps} = <b>${t(all)}</b><br>On the timeline: ${t(off)} → <b>${t(end)}</b><br>${!endB()?'':over>.01?t(over)+' past the current end of your song':'Ends within your song ('+t(endB())+')'}`}
+function updLen(){$('#bars').textContent=(dn().L*G.reps/4).toFixed(1);$('#len').innerHTML=lenText()}
 function showDlg(){const g=G,dr=g.inst=='drums',{out,L}=dn(),ps=out.map(n=>n.p),ok=out.length>0,sel=(v,a)=>v==a?'selected':'',off=g.ref?.type=='song'?0:Math.round(pos/S.grid)*S.grid,el=$('#dlg');
  el.hidden=false;el.innerHTML=`<div class="cd"><h3>🎤 Your hum – ${g.raw.length} notes found</h3>
  <label class="r">Play it as <select data-a="inst">${opts(g.inst)}</select></label>
@@ -555,7 +574,7 @@ function showDlg(){const g=G,dr=g.inst=='drums',{out,L}=dn(),ps=out.map(n=>n.p),
  <div class="r"><label>Repeat <input type="number" data-a="reps" min="1" max="64" inputmode="numeric" value="${g.reps}" style="width:64px"> times</label>
  <label>Speed × <input type="number" data-a="spd" min="0.1" max="16" step="any" inputmode="decimal" value="${g.spd}" style="width:72px"></label>
  <label>Loop length <select data-a="len">${[[0,'Auto'],[2,'2 beats'],[4,'1 bar'],[8,'2 bars'],[16,'4 bars'],...([0,2,4,8,16].includes(g.len)?[]:[[g.len,+(g.len/4).toFixed(2)+' bars']])].map(([v,l])=>`<option value="${v}" ${sel(v,g.len)}>${l}</option>`).join('')}</select></label></div>
- <div style="color:var(--mu)">Goes on a new track at bar ${Math.floor(off/4)+1}, beat ${Math.floor(off%4)+1} ${g.ref?.type=='song'?'(lined up with your song)':'(the playhead)'} · <span id="bars">${(L*g.reps/4).toFixed(1)}</span> bars</div>
+ <div style="color:var(--mu)">Goes on a new track at bar ${Math.floor(off/4)+1}, beat ${Math.floor(off%4)+1} ${g.ref?.type=='song'?'(lined up with your song)':'(the playhead)'} · <span id="bars">${(L*g.reps/4).toFixed(1)}</span> bars</div><div id="len">${lenText()}</div>
  ${g.ref?`<label><input type="checkbox" data-a="hearref" ${g.hearref!==false?'checked':''}> Play the reference with Preview</label>`:''}${g.ref?.type=='hum'?`<label><input type="checkbox" data-a="withref" ${g.withref?'checked':''}> Also add the reference hum</label>`:''}<div id="ghs" style="color:var(--mu)"></div><div class="r"><button data-a="save" ${ok?'':'disabled'}>💾 Save hum</button><button data-a="edit" ${ok?'':'disabled'}>✏️ Edit notes</button></div>
  <div class="r"><button data-a="prev" ${ok?'':'disabled'}>▶ Preview</button><button data-a="ok" class="on" ${ok?'':'disabled'}>Add to timeline</button><button data-a="no">Discard</button></div></div>`}
 function prev(){if(!G)return;ac();silence();const{out}=dn(),t=ctx.currentTime+.1,b=60/S.bpm;out.forEach(n=>note(G.inst,n.p,t+n.s*b,n.l*b,.95));if(G.ref&&G.hearref!==false)playRef(G.ref,0,G.ref.dur,.1)}
@@ -566,7 +585,7 @@ function applyG(){const{out,L:per}=dn(),off=G.ref?.type=='song'?0:Math.round(pos
 $('#dlg').addEventListener('click',e=>{const b=e.target.closest('button');if(!G||!b)return;const d=b.dataset;
  if(d.o){G.oct+=+d.o;showDlg();prev()}else if(d.s){G.steps+=+d.s;showDlg();prev()}
  else if(d.a=='prev')prev();else if(d.a=='save')saveHum();else if(d.a=='edit')editOpen();else if(d.a=='no')closeDlg();else if(d.a=='ok')applyG()});
-$('#dlg').addEventListener('input',e=>{if(!G)return;if(e.target.dataset.a=='spd'){const v=+e.target.value;if(v>=.1&&v<=16){G.spd=v;$('#bars').textContent=(dn().L*G.reps/4).toFixed(1)}return}if(e.target.dataset.a!='reps')return;G.reps=clamp(Math.round(+e.target.value)||1,1,64);$('#bars').textContent=(dn().L*G.reps/4).toFixed(1)});
+$('#dlg').addEventListener('input',e=>{if(!G)return;if(e.target.dataset.a=='spd'){const v=+e.target.value;if(v>=.1&&v<=16){G.spd=v;updLen()}return}if(e.target.dataset.a!='reps')return;G.reps=clamp(Math.round(+e.target.value)||1,1,64);updLen()});
 $('#dlg').addEventListener('change',e=>{if(!G)return;const a=e.target.dataset.a,v=e.target.value;if(a=='hearref'||a=='withref'){G[a]=e.target.checked;silence()}else if(a=='reps'){e.target.value=G.reps}else if(a=='spd'){e.target.value=G.spd}else if(G.edited&&(a=='fill'||a=='hold'||(a=='inst'&&(v=='drums')!=(G.inst=='drums')))&&!confirm('This rebuilds the notes from your recording and drops your edits. Continue?')){showDlg();return}
  if(a=='inst'&&G.edited&&(v=='drums')==(G.inst=='drums')){G.inst=v;showDlg();return}
  if(a=='fill'||a=='hold'){S[a]=e.target.checked;save();conv()}else if(a=='inst'){G.inst=v;conv()}else{G[a]=+v;showDlg()}});
