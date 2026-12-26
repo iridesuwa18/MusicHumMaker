@@ -54,6 +54,8 @@ body.editing :is(#rec,#rl,#tch,#myi,#myh,#dls,#tls,#tll,#mix,#ai,#add,#smp,#xp,l
 .n.pick{outline:2px solid #fff;outline-offset:-1px;filter:brightness(1.3)}
 .box{position:absolute;border:1px dashed #fff;background:#fff2;pointer-events:none;z-index:5}
 #selbar[hidden]{display:none}
+#selbar{flex-wrap:wrap;white-space:normal}#sc0{flex:1 0 100%}#selbar.none>:not(#sc0,#sa,#smin,[data-x=none]),#selbar.min>:not(#sc0,#smin,[data-x=none]){display:none!important}
+.n.pick{box-shadow:0 0 0 2px #000,0 0 8px 3px #ffd84d;outline-color:#ffd84d!important;z-index:2}
 #ed[data-m=sel] .lane{touch-action:pan-x pan-y}
 html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 #bar{display:flex;gap:4px;padding:6px;background:var(--p);flex:none;align-items:stretch}
@@ -85,7 +87,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 <section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
 <section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="tls">☁️ Save timeline</button><button id="tll">📂 My timelines</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
-<div id="selbar" class="tb" hidden><b id="sc0"></b><button id="sa">☑ All notes</button><button data-x="left">◀ Move</button><button data-x="right">Move ▶</button><button id="shm" hidden>💾 Save hum</button><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><span id="gp">Loop gap <input id="eg" type="number" step="0.25" inputmode="text" style="width:64px"> beats <button data-x="gap">Apply gap</button></span><button data-x="none">✕ Cancel</button></div>
+<div id="selbar" class="tb" hidden><b id="sc0"></b><button id="smin">▲ Hide</button><button id="sa">☑ All notes</button><button data-x="left">◀ Move</button><button data-x="right">Move ▶</button><button id="shm" hidden>💾 Save hum</button><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><span id="gp">Loop gap <input id="eg" type="number" step="0.25" inputmode="text" style="width:64px"> beats <button data-x="gap">Apply gap</button></span><button data-x="none">✓ Done</button></div>
 <div id="rul"></div><div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
 <script>
 const $=s=>document.querySelector(s),ed=$('#ed'),HWF=()=>document.body.classList.contains('mini')?44:132;let HW=132;
@@ -323,7 +325,7 @@ const allOn=t=>mode=='sel'&&t.notes.length>0&&t.notes.every(n=>SEL.has(n.id));
 function markAll(){for(const t of S.tracks){const b=document.querySelector(`.row[data-id="${t.id}"] [data-a=all]`);if(!b)continue;const on=allOn(t);b.textContent=on?'Cancel':'All';b.title=on?'Deselect and close':'Select all notes';b.classList.toggle('on',on)}}
 const loopsOf=()=>{const g=new Set(picked().map(n=>n.g).filter(Boolean));return S.tracks.flatMap(t=>t.notes.filter(n=>g.has(n.g)))};
 function selUI(){markAll();{const ln=loopsOf(),x=ln.find(n=>n.c);$('#gp').hidden=!x;if(x&&document.activeElement!=$('#eg'))$('#eg').value=x.gap||0}S.tracks.forEach(t=>{const L=document.querySelector(`.row[data-id="${t.id}"] .lane`);if(L)drawN(L,t)});
- const n=picked().length;$('#selbar').hidden=mode!='sel';$('#shm').hidden=!!ED||pickedGroups().length!=1;$('#sc0').textContent=n?n+' selected':'Tap notes, or hold then drag a box';
+ const n=picked().length;$('#selbar').hidden=mode!='sel';$('#shm').hidden=!!ED||pickedGroups().length!=1;$('#sc0').textContent=n?'Selected: '+n+' notes · '+S.tracks.map((t,i)=>{const ns=t.notes.filter(q=>SEL.has(q.id));if(!ns.length)return'';const g=[...new Set(ns.map(q=>q.gn).filter(Boolean))];return'Track '+(i+1)+' '+I[t.inst].n+(g.length?' ('+g.join(', ')+')':'')}).filter(Boolean).join(' · '):'Select mode: tap a note, or hold and drag a box. Tap Done to leave.';$('#selbar').classList.toggle('none',!n);
  $('#selbar').querySelectorAll('[data-x]').forEach(b=>b.disabled=!n&&b.dataset.x!='none')}
 function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null,hold=0,hx=0,hy=0;
  L.addEventListener('touchmove',e=>{if(d)e.preventDefault()},{passive:false});
@@ -347,6 +349,7 @@ function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null,hol
  const end=()=>{clearTimeout(hold);edgeStop();if(!d)return;d.box?.remove();if(!d.box&&!d.moved&&d.had)SEL.delete(d.id);const moved=!d.box&&d.moved;d=null;
   if(moved){for(const o of S.tracks)overlap(o,o.notes.filter(n=>SEL.has(n.id)));drawN(L,t);save();if(total()!=curTot)render()}selUI()};
  L.addEventListener('pointerup',end);L.addEventListener('pointercancel',end)}
+$('#smin').onclick=e=>{const m=$('#selbar').classList.toggle('min');e.target.textContent=m?'▼ Show tools':'▲ Hide'};
 $('#sa').onclick=()=>{SEL=new Set(S.tracks.flatMap(t=>t.notes.map(n=>n.id)));selUI()};
 $('#selbar').onclick=e=>{const x=e.target.dataset.x;if(!x)return;let msg='';
  if(x=='left'||x=='right'){const ns=picked(),d=x=='right'?S.grid:-Math.min(S.grid,...ns.map(n=>n.s));for(const n of ns)n.s+=d;for(const o of S.tracks)overlap(o,o.notes.filter(n=>SEL.has(n.id)))}
@@ -698,16 +701,18 @@ const drumTrack=()=>cur().inst=='drums'?cur():S.tracks.find(x=>x.inst=='drums');
 function drumList(){const t=drumTrack(),l=t?inOrder(t):[];return l.length?'<b>Your drums, in order</b>'+l.map(([g,ns],i)=>`<div class="r"><span style="flex:1">${i+1}. ${esc(ns[0].gn||'Group')} · ${(barZ(ns)-barA(ns))/4} bars</span><button style="flex:none" data-x="${g}">🗑 Remove</button></div>`).join(''):''}
 function loopsUI(msg){const m=$('#rcm'),all=Object.values(LOOPS).flat();m.hidden=false;
  m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🥁 Drum loops</h3><div style="color:var(--mu)">${msg||'Each loop is 1 bar. Add puts it after your last drum beat.'}</div>
- <label class="r">Repeat (bars) <input id="lr" type="number" min="1" max="64" value="${loopsUI.n||4}" style="width:80px"></label>${drumList()}
+ <label class="r">Repeat (times) <input id="lr" type="number" min="1" max="64" value="${loopsUI.n||4}" style="width:80px"></label><label class="r">Song tempo (BPM) <input id="lt" type="number" min="50" max="220" value="${S.bpm}" style="width:80px"></label><label class="r">Drum speed <select id="ls">${[[.5,'Half'],[1,'Normal'],[2,'Double']].map(([v,l])=>`<option value="${v}" ${v==(loopsUI.sp||1)?'selected':''}>${l}</option>`).join('')}</select></label>${drumList()}
  ${Object.entries(LOOPS).map(([g,l])=>`<b>${g}</b>`+l.map(p=>`<div class="r"><span style="flex:1">${p[0]}</span><button style="flex:none" data-h="${all.indexOf(p)}">▶</button><button style="flex:none" data-a="${all.indexOf(p)}">＋ Add</button></div>`).join('')).join('')}<button id="lq">Done</button></div>`;
  m.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{stop();const top=m.firstChild.scrollTop;removeSet(drumTrack(),b.dataset.x);loopsUI();m.firstChild.scrollTop=top});
+ $('#lt').onchange=e=>{stop();silence();S.bpm=clamp(+e.target.value||100,50,220);e.target.value=S.bpm;sync();save();render()};
+ $('#ls').onchange=e=>loopsUI.sp=+e.target.value;
  $('#lq').onclick=()=>{silence();m.hidden=true};
- m.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{ac();stop();stopPreview();const t=ctx.currentTime+.1;for(let r=0;r<2;r++)for(const h of hitsOf(all[b.dataset.h]))note('drums',h.p,t+(r*4+h.s)/bps(),.25,.9)});
+ m.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{ac();stop();stopPreview();const t=ctx.currentTime+.1;for(let r=0;r<2;r++)for(const h of hitsOf(all[b.dataset.h]))note('drums',h.p,t+(r*4+h.s)/(loopsUI.sp||1)/bps(),.25,.9)});
  m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const p=all[b.dataset.a],n=loopsUI.n=clamp(Math.round(+$('#lr').value)||1,1,64);stop();
   let t=drumTrack();if(!t){t={id:uid(),inst:'drums',oct:0,mute:false,notes:[]};S.tracks.push(t)}
-  const at=barZ(t.notes);
-  const g=uid();for(let r=0;r<n;r++)for(const h of hitsOf(p))if(!t.notes.some(q=>q.p==h.p&&q.s==at+r*4+h.s))t.notes.push({...h,id:uid(),s:at+r*4+h.s,g,gn:p[0],c:r,per:4});
-  S.sel=t.id;pos=at+n*4;save();render();const top=m.firstChild.scrollTop;loopsUI('Added '+p[0]+' at bar '+(at/4+1)+' for '+n+' bars.');m.firstChild.scrollTop=top})}
+  const at=barZ(t.notes),sp=loopsUI.sp||1,u=4/sp;
+  const g=uid();for(let r=0;r<n;r++)for(const h of hitsOf(p))if(!t.notes.some(q=>q.p==h.p&&q.s==at+r*u+h.s/sp))t.notes.push({...h,id:uid(),s:at+r*u+h.s/sp,l:(h.l||.25)/sp,g,gn:p[0],c:r,per:u});
+  S.sel=t.id;pos=at+n*u;save();render();const top=m.firstChild.scrollTop;loopsUI('Added '+p[0]+' at bar '+(at/4+1)+', repeated '+n+' times.');m.firstChild.scrollTop=top})}
 $('#dls').onclick=()=>loopsUI();
 /* ---------- VOLUME MIXER ---------- */
 function mixUI(){const m=$('#rcm');m.hidden=false;
