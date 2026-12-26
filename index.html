@@ -54,7 +54,7 @@ body.editing :is(#rec,#rl,#tch,#myi,#myh,#dls,#tls,#tll,#mix,#ai,#add,#smp,#xp,l
 .n.pick{outline:2px solid #fff;outline-offset:-1px;filter:brightness(1.3)}
 .box{position:absolute;border:1px dashed #fff;background:#fff2;pointer-events:none;z-index:5}
 #selbar[hidden]{display:none}
-#selbar{flex-wrap:wrap;white-space:normal}#sc0{flex:1 0 100%}#selbar.none>:not(#sc0,#sa,#smin,[data-x=none]),#selbar.min>:not(#sc0,#smin,[data-x=none]){display:none!important}
+#selbar{background:var(--p);padding:6px;flex:none;max-height:45%;overflow:auto}#sc0{display:block;font-size:12px;font-weight:400;color:var(--mu);padding:0 4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#selbar .row1{display:flex;gap:4px}#selbar .row1 button{flex:1;min-width:0;height:48px;padding:2px;font-size:18px;line-height:1.1}#selbar small{display:block;font-size:10px}.pn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.pn .w{grid-column:1/-1}.pn button,.pn select,.pn input{width:100%;min-height:42px;box-sizing:border-box}.pn label{display:flex;flex-direction:column;gap:4px;color:var(--mu);font-size:12px}#gp{display:grid;grid-template-columns:2fr 1fr;gap:8px;align-items:end}#selbar [hidden]{display:none!important}
 .n.pick{box-shadow:0 0 0 2px #000,0 0 8px 3px #ffd84d;outline-color:#ffd84d!important;z-index:2}
 #ed[data-m=sel] .lane{touch-action:pan-x pan-y}
 html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
@@ -87,7 +87,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 <section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
 <section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="tls">☁️ Save timeline</button><button id="tll">📂 My timelines</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
-<div id="selbar" class="tb" hidden><b id="sc0"></b><button id="smin">▲ Hide</button><button id="sa">☑ All notes</button><button data-x="left">◀ Move</button><button data-x="right">Move ▶</button><button id="shm" hidden>💾 Save hum</button><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><span id="gp">Loop gap <input id="eg" type="number" step="0.25" inputmode="text" style="width:64px"> beats <button data-x="gap">Apply gap</button></span><button data-x="none">✓ Done</button></div>
+<div id="selbar" hidden><b id="sc0"></b><div class="row1"><button data-tab="smv">↔️<small>Move</small></button><button data-tab="slp">🔁<small>Loop</small></button><button id="sa">☑️<small>All</small></button><button id="shm" hidden>💾<small>Save</small></button><button data-x="del">🗑️<small>Delete</small></button><button data-x="none">✅<small>Done</small></button></div><div id="smv" class="pn" hidden><button data-x="left">◀ Earlier</button><button data-x="right">Later ▶</button><label class="w">Step size <select id="mst"><option value="1">1 beat</option><option value="0.5">1/2 beat</option><option value="0.25" selected>1/4 beat</option><option value="0.125">1/8 beat</option><option value="0.0625">1/16 beat</option><option value="0.01">Free (fine)</option></select></label><label class="w">Line up with <select id="al"></select></label><button data-x="as">Same start</button><button data-x="ae">Right after</button></div><div id="slp" class="pn" hidden><label>Extra loops <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric"></label><label>Gap (beats) <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal"></label><button data-x="loop" class="w">🔁 Add loops</button><div id="gp" class="w"><label>Change gap (beats) <input id="eg" type="number" step="0.25" inputmode="text"></label><button data-x="gap">Apply</button></div></div></div>
 <div id="rul"></div><div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
 <script>
 const $=s=>document.querySelector(s),ed=$('#ed'),HWF=()=>document.body.classList.contains('mini')?44:132;let HW=132;
@@ -325,8 +325,9 @@ const allOn=t=>mode=='sel'&&t.notes.length>0&&t.notes.every(n=>SEL.has(n.id));
 function markAll(){for(const t of S.tracks){const b=document.querySelector(`.row[data-id="${t.id}"] [data-a=all]`);if(!b)continue;const on=allOn(t);b.textContent=on?'Cancel':'All';b.title=on?'Deselect and close':'Select all notes';b.classList.toggle('on',on)}}
 const loopsOf=()=>{const g=new Set(picked().map(n=>n.g).filter(Boolean));return S.tracks.flatMap(t=>t.notes.filter(n=>g.has(n.g)))};
 function selUI(){markAll();{const ln=loopsOf(),x=ln.find(n=>n.c);$('#gp').hidden=!x;if(x&&document.activeElement!=$('#eg'))$('#eg').value=x.gap||0}S.tracks.forEach(t=>{const L=document.querySelector(`.row[data-id="${t.id}"] .lane`);if(L)drawN(L,t)});
- const n=picked().length;$('#selbar').hidden=mode!='sel';$('#shm').hidden=!!ED||pickedGroups().length!=1;$('#sc0').textContent=n?'Selected: '+n+' notes · '+S.tracks.map((t,i)=>{const ns=t.notes.filter(q=>SEL.has(q.id));if(!ns.length)return'';const g=[...new Set(ns.map(q=>q.gn).filter(Boolean))];return'Track '+(i+1)+' '+I[t.inst].n+(g.length?' ('+g.join(', ')+')':'')}).filter(Boolean).join(' · '):'Select mode: tap a note, or hold and drag a box. Tap Done to leave.';$('#selbar').classList.toggle('none',!n);
- $('#selbar').querySelectorAll('[data-x]').forEach(b=>b.disabled=!n&&b.dataset.x!='none')}
+ const n=picked().length;$('#selbar').hidden=mode!='sel';$('#shm').hidden=!!ED||pickedGroups().length!=1;$('#sc0').textContent=n?'Selected: '+n+' notes · '+S.tracks.map((t,i)=>{const ns=t.notes.filter(q=>SEL.has(q.id));if(!ns.length)return'';const g=[...new Set(ns.map(q=>q.gn).filter(Boolean))];return'Track '+(i+1)+' '+I[t.inst].n+(g.length?' ('+g.join(', ')+')':'')}).filter(Boolean).join(' · '):'Select mode: tap a note, or hold and drag a box. Tap Done to leave.';if(!n)showTab('');
+ {const a=$('#al'),v=a.value;a.innerHTML=S.tracks.flatMap((t,i)=>inOrder(t).filter(([,ns])=>ns.some(q=>!SEL.has(q.id))).map(([g,ns])=>`<option value="${t.id}|${g}">Track ${i+1}: ${esc(ns[0].gn||'Group')}</option>`)).join('')||'<option value="">No other group</option>';if([...a.options].some(o=>o.value==v))a.value=v}
+ $('#selbar').querySelectorAll('[data-x],[data-tab]').forEach(b=>b.disabled=!n&&b.dataset.x!='none')}
 function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null,hold=0,hx=0,hy=0;
  L.addEventListener('touchmove',e=>{if(d)e.preventDefault()},{passive:false});
  const fresh=()=>{if(t.notes.every(n=>!SEL.has(n.id)))SEL.clear()};
@@ -342,17 +343,20 @@ function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null,hol
   if(d.box){const l=Math.min(x,d.x),r=Math.max(x,d.x),a=Math.min(y,d.y),b=Math.max(y,d.y);
    SEL=new Set(d.base);for(const n of t.notes){const nx=n.s*ppb,w=Math.max(8,(dr?.25:n.l)*ppb),ny=ri(R,n.p,dr)*rh;if(nx<r&&nx+w>l&&ny<b&&ny+rh>a)SEL.add(n.id)}
    selUI();d.box.style.cssText=`left:${l}px;top:${a}px;width:${r-l}px;height:${b-a}px`;L.append(d.box)}
-  else{const g=S.grid,ds=Math.max(Math.round((x-d.x)/ppb/g)*g,-Math.min(...d.set.map(o=>o.s),...d.rest.map(o=>o.s))),
+  else{const g=+$('#mst').value,ds=Math.max(Math.round((x-d.x)/ppb/g)*g,-Math.min(...d.set.map(o=>o.s),...d.rest.map(o=>o.s))),
     di=clamp(Math.round((y-d.y)/rh),-Math.min(...d.set.map(o=>o.i)),R.length-1-Math.max(...d.set.map(o=>o.i)));
    d.set.forEach(o=>{o.n.s=o.s+ds;o.n.p=di?R[o.i+di]:o.p});d.rest.forEach(o=>o.n.s=o.s+ds);drawN(L,t);if(d.rest.length)for(const o of S.tracks){const l=o!=t&&document.querySelector(`.row[data-id="${o.id}"] .lane`);if(l)drawN(l,o)}}};
  L.addEventListener('pointermove',e=>{if(!d){if(Math.hypot(e.clientX-hx,e.clientY-hy)>8)clearTimeout(hold);return}mvS(e);if(d.moved)edgeStart(L,mvS,e)});
  const end=()=>{clearTimeout(hold);edgeStop();if(!d)return;d.box?.remove();if(!d.box&&!d.moved&&d.had)SEL.delete(d.id);const moved=!d.box&&d.moved;d=null;
   if(moved){for(const o of S.tracks)overlap(o,o.notes.filter(n=>SEL.has(n.id)));drawN(L,t);save();if(total()!=curTot)render()}selUI()};
  L.addEventListener('pointerup',end);L.addEventListener('pointercancel',end)}
-$('#smin').onclick=e=>{const m=$('#selbar').classList.toggle('min');e.target.textContent=m?'▼ Show tools':'▲ Hide'};
+const showTab=id=>document.querySelectorAll('#selbar .pn').forEach(q=>{q.hidden=q.id!=id;document.querySelector(`[data-tab=${q.id}]`).classList.toggle('on',q.id==id)});
+document.querySelectorAll('#selbar [data-tab]').forEach(b=>b.onclick=()=>showTab($('#'+b.dataset.tab).hidden?b.dataset.tab:''));
 $('#sa').onclick=()=>{SEL=new Set(S.tracks.flatMap(t=>t.notes.map(n=>n.id)));selUI()};
-$('#selbar').onclick=e=>{const x=e.target.dataset.x;if(!x)return;let msg='';
- if(x=='left'||x=='right'){const ns=picked(),d=x=='right'?S.grid:-Math.min(S.grid,...ns.map(n=>n.s));for(const n of ns)n.s+=d;for(const o of S.tracks)overlap(o,o.notes.filter(n=>SEL.has(n.id)))}
+$('#selbar').onclick=e=>{const x=e.target.closest('button')?.dataset.x;if(!x)return;let msg='';
+ if(x=='as'||x=='ae'){const[ti,g]=$('#al').value.split('|'),t=S.tracks.find(t=>t.id==ti),ref=t?.notes.filter(n=>n.g==g&&!SEL.has(n.id)),ns=picked();
+  if(!ref?.length)return;const to=x=='as'?Math.min(...ref.map(n=>n.s)):t.inst=='drums'?barZ(ref):Math.max(...ref.map(n=>n.s+n.l)),d=to-Math.min(...ns.map(n=>n.s));for(const n of ns)n.s+=d;for(const o of S.tracks)overlap(o,o.notes.filter(n=>SEL.has(n.id)));msg='Lined up at beat '+(+(to+1).toFixed(2))}
+ if(x=='left'||x=='right'){const ns=picked(),k=+$('#mst').value,d=x=='right'?k:-Math.min(k,...ns.map(n=>n.s));for(const n of ns)n.s+=d;for(const o of S.tracks)overlap(o,o.notes.filter(n=>SEL.has(n.id)))}
  if(x=='gap'){const v=clamp(+$('#eg').value||0,-16,64);for(const n of loopsOf()){n.s=Math.max(0,n.s+(n.c||0)*(v-(n.gap||0)));n.gap=v}msg='Loop gap set to '+v+' beats'}
  if(x=='del')S.tracks.forEach(t=>t.notes=t.notes.filter(n=>!SEL.has(n.id)));
  if(x=='loop'){const all=picked(),a=Math.min(...all.map(n=>n.s)),ext=Math.max(...all.map(n=>n.s+n.l))-a,cn=all.map(n=>n.c||0),per=Math.max(0,...all.map(n=>n.per?n.per+(n.gap||0):0)),unit=per||(ext>2?4:1),gap=clamp(+$('#lg').value||0,0,64),len=Math.max(per?Math.max(...cn)-Math.min(...cn)+1:1,Math.ceil((ext-.5)/unit))*unit+gap,was=S.tracks.reduce((c,t)=>c+t.notes.length,0),k=clamp(Math.round(+$('#ln').value)||1,1,64),ids=new Set(SEL);
