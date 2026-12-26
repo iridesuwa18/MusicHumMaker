@@ -82,7 +82,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 <section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
 <section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
-<div id="selbar" class="tb" hidden><b id="sc0"></b><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><button data-x="none">✕ Cancel</button></div>
+<div id="selbar" class="tb" hidden><b id="sc0"></b><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><span id="gp">Loop gap <input id="eg" type="number" step="0.25" inputmode="text" style="width:64px"> beats <button data-x="gap">Apply gap</button></span><button data-x="none">✕ Cancel</button></div>
 <div id="rul"></div><div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
 <script>
 const $=s=>document.querySelector(s),ed=$('#ed'),HWF=()=>document.body.classList.contains('mini')?44:132;let HW=132;
@@ -292,7 +292,8 @@ function overlap(t,win){const ids=new Set(win.map(n=>n.id));for(const n of win){
 const picked=()=>S.tracks.flatMap(t=>t.notes.filter(n=>SEL.has(n.id)));
 const allOn=t=>mode=='sel'&&t.notes.length>0&&t.notes.every(n=>SEL.has(n.id));
 function markAll(){for(const t of S.tracks){const b=document.querySelector(`.row[data-id="${t.id}"] [data-a=all]`);if(!b)continue;const on=allOn(t);b.textContent=on?'Cancel':'All';b.title=on?'Deselect and close':'Select all notes';b.classList.toggle('on',on)}}
-function selUI(){markAll();S.tracks.forEach(t=>{const L=document.querySelector(`.row[data-id="${t.id}"] .lane`);if(L)drawN(L,t)});
+const loopsOf=()=>{const g=new Set(picked().map(n=>n.g).filter(Boolean));return S.tracks.flatMap(t=>t.notes.filter(n=>g.has(n.g)))};
+function selUI(){markAll();{const ln=loopsOf(),x=ln.find(n=>n.c);$('#gp').hidden=!x;if(x&&document.activeElement!=$('#eg'))$('#eg').value=x.gap||0}S.tracks.forEach(t=>{const L=document.querySelector(`.row[data-id="${t.id}"] .lane`);if(L)drawN(L,t)});
  const n=picked().length;$('#selbar').hidden=mode!='sel';$('#sc0').textContent=n?n+' selected':'Tap notes, or hold then drag a box';
  $('#selbar').querySelectorAll('[data-x]').forEach(b=>b.disabled=!n&&b.dataset.x!='none')}
 function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null,hold=0,hx=0,hy=0;
@@ -318,10 +319,11 @@ function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null,hol
   if(moved){overlap(t,t.notes.filter(n=>SEL.has(n.id)));drawN(L,t);save();if(total()!=curTot)render()}selUI()};
  L.addEventListener('pointerup',end);L.addEventListener('pointercancel',end)}
 $('#selbar').onclick=e=>{const x=e.target.dataset.x;if(!x)return;let msg='';
+ if(x=='gap'){const v=clamp(+$('#eg').value||0,-16,64);for(const n of loopsOf()){n.s=Math.max(0,n.s+(n.c||0)*(v-(n.gap||0)));n.gap=v}msg='Loop gap set to '+v+' beats'}
  if(x=='del')S.tracks.forEach(t=>t.notes=t.notes.filter(n=>!SEL.has(n.id)));
- if(x=='loop'){const all=picked(),a=Math.min(...all.map(n=>n.s)),len=Math.max(...all.map(n=>n.s+n.l))-a+clamp(+$('#lg').value||0,0,64),was=S.tracks.reduce((c,t)=>c+t.notes.length,0),k=clamp(Math.round(+$('#ln').value)||1,1,64),ids=new Set(SEL);
+ if(x=='loop'){const all=picked(),a=Math.min(...all.map(n=>n.s)),ext=Math.max(...all.map(n=>n.s+n.l))-a,cn=all.map(n=>n.c||0),per=Math.max(0,...all.map(n=>n.per?n.per+(n.gap||0):0)),unit=per||(ext>2?4:1),gap=clamp(+$('#lg').value||0,0,64),len=Math.max(per?Math.max(...cn)-Math.min(...cn)+1:1,Math.ceil((ext-.5)/unit))*unit+gap,was=S.tracks.reduce((c,t)=>c+t.notes.length,0),k=clamp(Math.round(+$('#ln').value)||1,1,64),ids=new Set(SEL);
   const gid=uid(),gname=groupName('Loop'),cs=all.map(n=>n.c||0),step=Math.max(...cs)-Math.min(...cs)+1;
-  for(const t of S.tracks){const src=t.notes.filter(n=>SEL.has(n.id));for(const n of src)if(!n.g)Object.assign(n,{g:gid,gn:gname,c:0});for(let i=1;i<=k;i++)for(const n of src){const c={...n,id:uid(),s:n.s+i*len,c:(n.c||0)+i*step};
+  for(const t of S.tracks){const src=t.notes.filter(n=>SEL.has(n.id));for(const n of src)if(!n.g)Object.assign(n,{g:gid,gn:gname,c:0});if(step==1)for(const n of src)Object.assign(n,{per:len-gap,gap});for(let i=1;i<=k;i++)for(const n of src){const c={...n,id:uid(),s:n.s+i*len,c:(n.c||0)+i*step};
     if(!t.notes.some(q=>q.p==c.p&&q.s==c.s))t.notes.push(c)}}
   SEL=ids;const added=S.tracks.reduce((c,t)=>c+t.notes.length,0)-was;msg=added?'Added '+added+' notes ('+k+' copies)':'Those copies are already there'}
  if(x=='del'||x=='none'){save();return setMode(prevMode),selUI()}
@@ -491,7 +493,9 @@ async function rec(){if(RC)return;let stream;
 /* ---------- HUM-ALONG REFERENCE ---------- */
 function makeRef(v){if(!v)return null;const conv=(inst,notes,vol=1)=>notes.map(n=>({inst:I[inst]?inst:'piano',p:n.p,s:n.s/bps(),l:n.l/bps(),vol}));
  const ev=v=='song'?S.tracks.filter(t=>!t.mute).flatMap(t=>conv(t.inst,t.notes,t.vol??1)):conv(HM[v].inst,HM[v].notes);
- return ev.length?{type:v=='song'?'song':'hum',id:v,ev,dur:Math.max(...ev.map(e=>e.s+e.l))}:null}
+ return ev.length?{type:v=='song'?'song':'hum',id:v,ev,dur:Math.max(...ev.map(e=>e.s+e.l)),period:refPeriod(v)}:null}
+function refPeriod(v){const bar=a=>Math.max(1,Math.ceil((a.reduce((m,n)=>Math.max(m,n.s+n.l),0)-.5)/4))*4;
+ if(v!='song')return HM[v].period||bar(HM[v].notes);const all=S.tracks.filter(t=>!t.mute).flatMap(t=>t.notes),ps=all.filter(n=>n.per).map(n=>n.per+(n.gap||0));return ps.length?Math.max(...ps):bar(all)}
 function playRef(ref,from,until,lead=.05){ac();const t=ctx.currentTime+lead;for(const e of ref.ev){if(e.s+e.l<=from||e.s>=until||(e.inst=='drums'&&e.s<from))continue;const a=Math.max(e.s,from);note(e.inst,e.p,t+a-from,Math.min(e.s+e.l,until)-a,.85,e.vol)}}
 function drawRef(){const c=$('#rv'),ref=RC.ref;if(!ref||!c.clientWidth)return;const dpr=window.devicePixelRatio||1,W=c.width=c.clientWidth*dpr,H=c.height=130*dpr,g=c.getContext('2d');
  const now=RC.on&&ctx.currentTime<RC.start?RC.base-(RC.start-ctx.currentTime):RC.cur,pps=W/6,x=t=>W*.25+(t-now)*pps,ps=ref.ev.filter(e=>e.inst!='drums').map(e=>e.p),lo=Math.min(60,...ps)-1,hi=Math.max(62,...ps)+1,h=(H-24*dpr)/(hi-lo+1),y=p=>16*dpr+(hi-p)*h,live=[];
@@ -533,7 +537,7 @@ function rcDraw(){if(!RC)return;if(RC.node)RC.cur=clamp(ctx.currentTime-RC.p0,0,
 /* ---------- HUM PREVIEW DIALOG ---------- */
 let G=null;
 const stepK=(p,k)=>{p=snapK(p);const d=Math.sign(k);for(let i=0;i<Math.abs(k);i++){do p+=d;while(!inKey(p))}return p};
-function dn(){const g=G,dr=g.inst=='drums',sp=g.raw.reduce((a,n)=>Math.max(a,n.s+n.l),0),L=g.len||Math.max(1,Math.ceil(sp)),k=g.spd>0?g.spd:-1/g.spd,out=[];
+function dn(){const g=G,dr=g.inst=='drums',sp=g.raw.reduce((a,n)=>Math.max(a,n.s+n.l),0),P=g.ref?.period,L=P?Math.max(1,Math.ceil(((g.len||sp)-.5)/P))*P:g.len||Math.max(1,Math.ceil(sp)),k=g.spd>0?g.spd:-1/g.spd,out=[];
  for(let r=0;r<g.reps;r++)for(const n of g.raw){if(n.s>=L)continue;let p=n.p;if(!dr){p+=12*g.oct;p=S.snap&&(!g.edited||g.steps)?stepK(p,g.steps):p+g.steps}out.push({p,r:r+(n.r||0),s:(n.s+r*L)/k,l:Math.min(n.l,L-n.s)/k})}
  return{out,L:L/k}}
 function openDlg(fr,pcm,ref){G={fr,pcm,ref,inst:cur().inst,oct:0,steps:0,reps:1,spd:1,len:ref?0:+$('#rl').value||0};conv(1)}
@@ -556,9 +560,9 @@ function showDlg(){const g=G,dr=g.inst=='drums',{out,L}=dn(),ps=out.map(n=>n.p),
  <div class="r"><button data-a="prev" ${ok?'':'disabled'}>▶ Preview</button><button data-a="ok" class="on" ${ok?'':'disabled'}>Add to timeline</button><button data-a="no">Discard</button></div></div>`}
 function prev(){if(!G)return;ac();silence();const{out}=dn(),t=ctx.currentTime+.1,b=60/S.bpm;out.forEach(n=>note(G.inst,n.p,t+n.s*b,n.l*b,.95));if(G.ref&&G.hearref!==false)playRef(G.ref,0,G.ref.dur,.1)}
 function closeDlg(){G=null;$('#dlg').hidden=true;if(ctx)silence()}
-function applyG(){const{out}=dn(),off=G.ref?.type=='song'?0:Math.round(pos/S.grid)*S.grid,t={id:uid(),inst:G.inst,oct:0,mute:false,notes:[]},g=uid(),gn=groupName('Hum');t.notes=out.map(n=>({id:uid(),p:n.p,s:n.s+off,l:n.l,g,gn,c:n.r||0}));
+function applyG(){const{out,L:per}=dn(),off=G.ref?.type=='song'?0:Math.round(pos/S.grid)*S.grid,t={id:uid(),inst:G.inst,oct:0,mute:false,notes:[]},g=uid(),gn=groupName('Hum');t.notes=out.map(n=>({id:uid(),p:n.p,s:n.s+off,l:n.l,g,gn,c:n.r||0,per}));
  if(t.inst!='drums'){const ps=out.map(n=>n.p).sort((a,b)=>a-b),{lo,hi}=I[t.inst];t.oct=clamp(Math.round((ps[ps.length>>1]-(lo+hi)/2)/12),-2,2)}
- S.tracks.push(t);if(G.withref&&G.ref?.type=='hum')S.tracks.push({id:uid(),inst:G.ref.ev[0].inst,oct:0,mute:false,notes:G.ref.ev.map(e=>({id:uid(),p:e.p,s:e.s*bps()+off,l:e.l*bps()}))});S.sel=t.id;closeDlg();save();render();ed.scrollTop=ed.scrollHeight;ed.scrollLeft=Math.max(0,off*ppb-40)}
+ S.tracks.push(t);if(G.withref&&G.ref?.type=='hum'){const P=G.ref.period,rg=uid(),gn=HM[G.ref.id]?.name||'Reference',times=Math.max(1,Math.round(per*G.reps/P));S.tracks.push({id:uid(),inst:G.ref.ev[0].inst,oct:0,mute:false,notes:Array.from({length:times},(_,c)=>G.ref.ev.map(e=>({id:uid(),p:e.p,s:e.s*bps()+off+c*P,l:e.l*bps(),g:rg,gn,c,per:P}))).flat()})}S.sel=t.id;closeDlg();save();render();ed.scrollTop=ed.scrollHeight;ed.scrollLeft=Math.max(0,off*ppb-40)}
 $('#dlg').addEventListener('click',e=>{const b=e.target.closest('button');if(!G||!b)return;const d=b.dataset;
  if(d.o){G.oct+=+d.o;showDlg();prev()}else if(d.s){G.steps+=+d.s;showDlg();prev()}
  else if(d.a=='prev')prev();else if(d.a=='save')saveHum();else if(d.a=='edit')editOpen();else if(d.a=='no')closeDlg();else if(d.a=='ok')applyG()});
@@ -651,7 +655,7 @@ function loopsUI(msg){const m=$('#rcm'),all=Object.values(LOOPS).flat();m.hidden
  m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const p=all[b.dataset.a],n=loopsUI.n=clamp(Math.round(+$('#lr').value)||1,1,64),at=Math.floor(pos/4+1e-6)*4;stop();
   let t=cur().inst=='drums'?cur():S.tracks.find(x=>x.inst=='drums');if(!t){t={id:uid(),inst:'drums',oct:0,mute:false,notes:[]};S.tracks.push(t)}
   if($('#lx').checked)t.notes=t.notes.filter(q=>q.s<at||q.s>=at+n*4);
-  const g=uid();for(let r=0;r<n;r++)for(const h of hitsOf(p))if(!t.notes.some(q=>q.p==h.p&&q.s==at+r*4+h.s))t.notes.push({...h,id:uid(),s:at+r*4+h.s,g,gn:p[0],c:r});
+  const g=uid();for(let r=0;r<n;r++)for(const h of hitsOf(p))if(!t.notes.some(q=>q.p==h.p&&q.s==at+r*4+h.s))t.notes.push({...h,id:uid(),s:at+r*4+h.s,g,gn:p[0],c:r,per:4});
   S.sel=t.id;pos=at+n*4;save();render();const top=m.firstChild.scrollTop;loopsUI('Added '+p[0]+' at bar '+(at/4+1)+' for '+n+' bars.');m.firstChild.scrollTop=top})}
 $('#dls').onclick=()=>loopsUI();
 /* ---------- VOLUME MIXER ---------- */
@@ -669,7 +673,7 @@ async function renderNotes(inst,notes){ac();const sr=ctx.sampleRate,end=notes.re
  try{ctx=off;graph();for(const n of notes)note(inst,n.p,.05+n.s/bps(),n.l/bps(),.9)}finally{[ctx,bus,comp,cv,nb]=keep}
  return(await off.startRendering()).getChannelData(0)}
 async function saveHum(){const name=prompt('Name this hum',"My hum "+(Object.keys(HM).length+1));if(!name||!G)return;
- const id='h_'+uid(),inst=G.inst,pcm=G.pcm,meta={name:name.trim().slice(0,30),inst,bpm:S.bpm,notes:dn().out};ghSay('Saving…');
+ const id='h_'+uid(),inst=G.inst,pcm=G.pcm,meta={name:name.trim().slice(0,30),inst,bpm:S.bpm,notes:dn().out,period:dn().L};ghSay('Saving…');
  try{const sr=ctx.sampleRate,fin=half(await renderNotes(inst,meta.notes),sr);HM[id]=meta;saveHM();
   MINE['hums/'+id+'-final']=fin;await local('hums/'+id+'-final',fin);
   if(!await putWav('hums',id,half(pcm,sr),meta))return;
@@ -683,7 +687,7 @@ function humsUI(){const m=$('#rcm');m.hidden=false;
  const on=(k,f)=>m.querySelectorAll(`[data-${k}]`).forEach(b=>b.onclick=()=>f(b.dataset[k]));
  $('#hq').onclick=()=>m.hidden=true;
  on('p',async k=>{try{ac();const b=await getWav('hums',k);if(!b)return ghSay('Audio not found.');const a=await decode(b);playBuf(a.getChannelData(0),a.sampleRate)}catch(e){ghSay('Could not play: '+e.message)}});
- on('a',id=>{const h=HM[id],inst=I[h.inst]?h.inst:'piano',at=Math.round(pos/S.grid)*S.grid,t={id:uid(),inst,oct:0,mute:false,notes:[]},g=uid();t.notes=h.notes.map(n=>({...n,id:uid(),s:n.s+at,g,gn:h.name,c:n.r||0}));S.tracks.push(t);S.sel=t.id;save();render();m.hidden=true;ed.scrollTop=ed.scrollHeight});
+ on('a',id=>{const h=HM[id],inst=I[h.inst]?h.inst:'piano',at=Math.round(pos/S.grid)*S.grid,t={id:uid(),inst,oct:0,mute:false,notes:[]},g=uid();t.notes=h.notes.map(n=>({...n,id:uid(),s:n.s+at,g,gn:h.name,c:n.r||0,per:h.period}));S.tracks.push(t);S.sel=t.id;save();render();m.hidden=true;ed.scrollTop=ed.scrollHeight});
  on('n',id=>{const v=prompt('New name',HM[id].name);if(!v)return;HM[id].name=v.trim().slice(0,30);saveHM();humsUI();const{gh,...meta}=HM[id];
   if(GH.token)ghQ=ghQ.then(()=>ghWrite(`hums/${id}.json`,new TextEncoder().encode(JSON.stringify(meta)))).catch(e=>ghSay('Rename failed on GitHub: '+e.message))});
  on('d',id=>{if(!confirm('Delete '+HM[id].name+' and its audio?'))return;delete HM[id];saveHM();putWav('hums',id,null);delete MINE['hums/'+id+'-final'];local('hums/'+id+'-final',null);
