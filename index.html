@@ -665,8 +665,9 @@ async function exportWav(){if(exporting)return;const end=endB();if(!S.tracks.som
  // schedule the song a few seconds at a time, so the browser only processes notes that are due
  const snap=JSON.parse(JSON.stringify(S)),dur=off.length/sr,W=2;let O;
  const add=(from,to)=>{const k=[ctx,bus,comp,cv,nb],keepS=S,kt=t0,kb=b0;try{S=snap;t0=.05;b0=0;if(O){[ctx,bus,comp,cv,nb]=O}else{ctx=off;graph();O=[ctx,bus,comp,cv,nb]}sched(from,to)}finally{[ctx,bus,comp,cv,nb]=k;S=keepS;t0=kt;b0=kb}},beat=t=>Math.max(0,(t-.05)*snap.bpm/60);
- job.set(.1,'Rendering audio…');
- if(off.suspend){add(0,beat(W));for(let i=1;i*W<dur;i++)off.suspend(i*W).then(()=>{if(cancelled)return;add(beat(i*W),beat((i+1)*W));job.set(.1+.8*i*W/dur,'Rendering audio…');off.resume()}).catch(e=>job.fail(e.message))}else add(0,end+1);
+ job.set(.1,off.suspend?'Rendering audio… estimating time':'Rendering audio… (no time estimate in this browser)');
+ const mmss=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0'),began=performance.now(),at=done=>{const left=Math.ceil((performance.now()-began)/1000*(dur-done)/done);return mmss(done)+' of '+mmss(dur)+' done, about '+(left<60?left+'s':mmss(left)+' min')+' left'};
+ if(off.suspend){add(0,beat(W));for(let i=1;i*W<dur;i++)off.suspend(i*W).then(()=>{if(cancelled)return;add(beat(i*W),beat((i+1)*W));job.set(.1+.8*i*W/dur,at(i*W));off.resume()}).catch(e=>job.fail(e.message))}else add(0,end+1);
  const a=await Promise.race([off.startRendering(),new Promise(r=>quit=()=>r(null))]);if(cancelled)return;const n=a.length,v=new DataView(new ArrayBuffer(44+n*4)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0))),u=(o,x)=>v.setUint32(o,x,true),h=(o,x)=>v.setUint16(o,x,true);
  w(0,'RIFF');u(4,36+n*4);w(8,'WAVEfmt ');u(16,16);h(20,1);h(22,2);u(24,sr);u(28,sr*4);h(32,4);h(34,16);w(36,'data');u(40,n*4);
  const L=a.getChannelData(0),Rt=a.getChannelData(1);for(let i=0;i<n;i++){if(i%131072==0){job.set(.9+.1*i/n,'Writing file…');await paint();if(cancelled)return}v.setInt16(44+i*4,clamp(L[i],-1,1)*32767,true);v.setInt16(46+i*4,clamp(Rt[i],-1,1)*32767,true)}
