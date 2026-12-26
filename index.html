@@ -85,7 +85,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 <section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
 <section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="tls">☁️ Save timeline</button><button id="tll">📂 My timelines</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
-<div id="selbar" class="tb" hidden><b id="sc0"></b><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><span id="gp">Loop gap <input id="eg" type="number" step="0.25" inputmode="text" style="width:64px"> beats <button data-x="gap">Apply gap</button></span><button data-x="none">✕ Cancel</button></div>
+<div id="selbar" class="tb" hidden><b id="sc0"></b><button id="shm" hidden>💾 Save hum</button><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><span id="gp">Loop gap <input id="eg" type="number" step="0.25" inputmode="text" style="width:64px"> beats <button data-x="gap">Apply gap</button></span><button data-x="none">✕ Cancel</button></div>
 <div id="rul"></div><div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
 <script>
 const $=s=>document.querySelector(s),ed=$('#ed'),HWF=()=>document.body.classList.contains('mini')?44:132;let HW=132;
@@ -316,7 +316,7 @@ const allOn=t=>mode=='sel'&&t.notes.length>0&&t.notes.every(n=>SEL.has(n.id));
 function markAll(){for(const t of S.tracks){const b=document.querySelector(`.row[data-id="${t.id}"] [data-a=all]`);if(!b)continue;const on=allOn(t);b.textContent=on?'Cancel':'All';b.title=on?'Deselect and close':'Select all notes';b.classList.toggle('on',on)}}
 const loopsOf=()=>{const g=new Set(picked().map(n=>n.g).filter(Boolean));return S.tracks.flatMap(t=>t.notes.filter(n=>g.has(n.g)))};
 function selUI(){markAll();{const ln=loopsOf(),x=ln.find(n=>n.c);$('#gp').hidden=!x;if(x&&document.activeElement!=$('#eg'))$('#eg').value=x.gap||0}S.tracks.forEach(t=>{const L=document.querySelector(`.row[data-id="${t.id}"] .lane`);if(L)drawN(L,t)});
- const n=picked().length;$('#selbar').hidden=mode!='sel';$('#sc0').textContent=n?n+' selected':'Tap notes, or hold then drag a box';
+ const n=picked().length;$('#selbar').hidden=mode!='sel';$('#shm').hidden=!!ED||pickedGroups().length!=1;$('#sc0').textContent=n?n+' selected':'Tap notes, or hold then drag a box';
  $('#selbar').querySelectorAll('[data-x]').forEach(b=>b.disabled=!n&&b.dataset.x!='none')}
 function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null,hold=0,hx=0,hy=0;
  L.addEventListener('touchmove',e=>{if(d)e.preventDefault()},{passive:false});
@@ -599,7 +599,7 @@ function prev(){if(!G)return;ac();silence();const{out}=dn(),t=ctx.currentTime+.1
 function closeDlg(){G=null;$('#dlg').hidden=true;if(ctx)silence()}
 function applyG(){const{out,L:per}=dn(),off=G.ref?.type=='song'?0:Math.round(pos/S.grid)*S.grid,t={id:uid(),inst:G.inst,oct:0,mute:false,notes:[]},g=uid(),gn=groupName('Hum');t.notes=out.map(n=>({id:uid(),p:n.p,s:n.s+off,l:n.l,g,gn,c:n.r||0,per}));
  if(t.inst!='drums'){const ps=out.map(n=>n.p).sort((a,b)=>a-b),{lo,hi}=I[t.inst];t.oct=clamp(Math.round((ps[ps.length>>1]-(lo+hi)/2)/12),-2,2)}
- S.tracks.push(t);if(G.withref&&G.ref?.type=='hum'){const P=G.ref.period,rg=uid(),gn=HM[G.ref.id]?.name||'Reference',times=Math.max(1,Math.round(per*G.reps/P));S.tracks.push({id:uid(),inst:G.ref.ev[0].inst,oct:0,mute:false,notes:Array.from({length:times},(_,c)=>G.ref.ev.map(e=>({id:uid(),p:e.p,s:e.s*bps()+off+c*P,l:e.l*bps(),g:rg,gn,c,per:P}))).flat()})}S.sel=t.id;closeDlg();save();render();ed.scrollTop=ed.scrollHeight;ed.scrollLeft=Math.max(0,off*ppb-40)}
+ if(G.pcm){const sr=ctx.sampleRate;local('takes/'+g,half(G.pcm,sr))}S.tracks.push(t);if(G.withref&&G.ref?.type=='hum'){const P=G.ref.period,rg=uid(),gn=HM[G.ref.id]?.name||'Reference',times=Math.max(1,Math.round(per*G.reps/P));S.tracks.push({id:uid(),inst:G.ref.ev[0].inst,oct:0,mute:false,notes:Array.from({length:times},(_,c)=>G.ref.ev.map(e=>({id:uid(),p:e.p,s:e.s*bps()+off+c*P,l:e.l*bps(),g:rg,gn,c,per:P}))).flat()})}S.sel=t.id;closeDlg();save();render();ed.scrollTop=ed.scrollHeight;ed.scrollLeft=Math.max(0,off*ppb-40)}
 $('#dlg').addEventListener('click',e=>{const b=e.target.closest('button');if(!G||!b)return;const d=b.dataset;
  if(d.o){G.oct+=+d.o;showDlg();prev()}else if(d.s){G.steps+=+d.s;showDlg();prev()}
  else if(d.a=='prev')prev();else if(d.a=='save')saveHum();else if(d.a=='edit')editOpen();else if(d.a=='no')closeDlg();else if(d.a=='ok')applyG()});
@@ -719,11 +719,24 @@ async function saveHum(){const name=prompt('Name this hum',"My hum "+(Object.key
   if(!await putWav('hums',id,half(pcm,sr),meta,job))return;
   job.set(.8,'Uploading finished audio…');await(ghQ=ghQ.then(()=>ghWrite(`hums/${id}-final.wav`,fin)));HM[id].gh=true;saveHM();ghSay('Recording and finished audio saved to GitHub ✓');job.done('Saved to GitHub ✓')}
  catch(e){ghQ=Promise.resolve();ghSay('Save problem: '+e.message);job.fail('Save problem: '+e.message)}}
+const pickedGroups=()=>[...new Set(picked().map(n=>n.g).filter(Boolean))];
+async function saveFromTimeline(){const g=pickedGroups()[0],t=S.tracks.find(t=>t.notes.some(n=>n.g==g));if(!t)return;
+ const ns=t.notes.filter(n=>n.g==g),name=prompt('Name this hum',"My hum "+(Object.keys(HM).length+1));if(!name||!name.trim())return;
+ const job=Prog('Saving hum');
+ try{job.set(.1,'Rendering audio…');await paint();ac();const a=Math.min(...ns.map(n=>n.s)),id='h_'+uid(),rec=await local('takes/'+g),
+  meta={name:name.trim().slice(0,30),inst:t.inst,bpm:S.bpm,notes:ns.map(n=>({p:n.p,s:n.s-a,l:n.l,r:n.c||0})),period:unitOf(ns),norec:!rec},
+  fin=half(await renderNotes(t.inst,meta.notes),ctx.sampleRate);
+  job.set(.3,'Saving on this phone…');HM[id]=meta;saveHM();MINE['hums/'+id+'-final']=fin;await local('hums/'+id+'-final',fin);
+  if(rec){if(!await putWav('hums',id,rec,meta,job))return}else if(!GH.repo||!GH.token)return job.done('Saved on this phone only ✓');
+  job.set(.8,'Uploading to GitHub…');await(ghQ=ghQ.then(async()=>{await ghWrite(`hums/${id}-final.wav`,fin);if(!rec)await ghWrite(`hums/${id}.json`,new TextEncoder().encode(JSON.stringify(meta)))}));
+  HM[id].gh=true;saveHM();job.done('Saved to My hums and GitHub ✓')}
+ catch(e){ghQ=Promise.resolve();job.fail('Save problem: '+e.message)}}
+$('#shm').onclick=saveFromTimeline;
 async function hmLoad(){if(!GH.repo)return;try{const list=await ghGet('hums');if(!list&&!await ghGet(''))return;const ids=(list||[]).filter(f=>f.name.endsWith('.json')).map(f=>f.name.slice(0,-5));
  for(const id of ids){const f=await ghGet(`hums/${id}.json`);HM[id]={...JSON.parse(new TextDecoder().decode(unb64(f.content))),gh:true}}
  for(const id in HM)if(HM[id].gh&&!ids.includes(id))delete HM[id];saveHM()}catch(e){ghSay('Could not load hums: '+e.message)}}
 function humsUI(){const m=$('#rcm');m.hidden=false;
- m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🎤 My hums</h3>${Object.entries(HM).map(([id,h])=>`<div class="r"><span style="flex:1 0 100%">${esc(h.name)}</span><button data-p="${id}">▶ Recording</button><button data-p="${id}-final">▶ Finished</button><button data-a="${id}">＋ Add to song</button><button data-n="${id}">✎ Rename</button><button data-d="${id}">🗑 Delete</button></div>`).join('')||'<div>No saved hums yet. Record a hum, then tap Save hum.</div>'}<div id="ghs" style="color:var(--mu)">${ghMsg}</div><button id="hq">Done</button></div>`;
+ m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🎤 My hums</h3>${Object.entries(HM).map(([id,h])=>`<div class="r"><span style="flex:1 0 100%">${esc(h.name)}</span>${h.norec?'':`<button data-p="${id}">▶ Recording</button>`}<button data-p="${id}-final">▶ Finished</button><button data-a="${id}">＋ Add to song</button><button data-n="${id}">✎ Rename</button><button data-d="${id}">🗑 Delete</button></div>`).join('')||'<div>No saved hums yet. Record a hum, then tap Save hum.</div>'}<div id="ghs" style="color:var(--mu)">${ghMsg}</div><button id="hq">Done</button></div>`;
  const on=(k,f)=>m.querySelectorAll(`[data-${k}]`).forEach(b=>b.onclick=()=>f(b.dataset[k]));
  $('#hq').onclick=()=>m.hidden=true;
  on('p',async k=>{try{ac();stopPreview();const my=pvId;const b=await getWav('hums',k);if(!b)return ghSay('Audio not found.');const a=await decode(b),h=HM[k.replace('-final','')];if(my==pvId)playBuf(a.getChannelData(0),a.sampleRate,k.endsWith('-final')&&h?.notes.some(n=>n.r)?.05+h.period*60/h.bpm:0)}catch(e){ghSay('Could not play: '+e.message)}});
