@@ -721,10 +721,10 @@ async function saveHum(){const name=prompt('Name this hum',"My hum "+(Object.key
  catch(e){ghQ=Promise.resolve();ghSay('Save problem: '+e.message);job.fail('Save problem: '+e.message)}}
 const pickedGroups=()=>[...new Set(picked().map(n=>n.g).filter(Boolean))];
 async function saveFromTimeline(){const g=pickedGroups()[0],t=S.tracks.find(t=>t.notes.some(n=>n.g==g));if(!t)return;
- const ns=t.notes.filter(n=>n.g==g),name=prompt('Name this hum',"My hum "+(Object.keys(HM).length+1));if(!name||!name.trim())return;
+ const all=t.notes.filter(n=>n.g==g),first=Math.min(...all.map(n=>n.c||0)),ns=all.filter(n=>(n.c||0)==first),name=prompt('Name this hum',"My hum "+(Object.keys(HM).length+1));if(!name||!name.trim())return;
  const job=Prog('Saving hum');
  try{job.set(.1,'Rendering audio…');await paint();ac();const a=Math.min(...ns.map(n=>n.s)),id='h_'+uid(),rec=await local('takes/'+g),
-  meta={name:name.trim().slice(0,30),inst:t.inst,bpm:S.bpm,notes:ns.map(n=>({p:n.p,s:n.s-a,l:n.l,r:n.c||0})),period:unitOf(ns),norec:!rec},
+  meta={name:name.trim().slice(0,30),inst:t.inst,bpm:S.bpm,notes:ns.map(n=>({p:n.p,s:n.s-a,l:n.l,r:0})),period:unitOf(all)-(all[0].gap||0),norec:!rec},
   fin=half(await renderNotes(t.inst,meta.notes),ctx.sampleRate);
   job.set(.3,'Saving on this phone…');HM[id]=meta;saveHM();MINE['hums/'+id+'-final']=fin;await local('hums/'+id+'-final',fin);
   if(rec){if(!await putWav('hums',id,rec,meta,job))return}else if(!GH.repo||!GH.token)return job.done('Saved on this phone only ✓');
