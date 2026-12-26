@@ -800,7 +800,7 @@ $('#shm').onclick=saveFromTimeline;
 /* ---------- POLISH: music-theory clean-up, no AI ---------- */
 function findKey(){const w=Array(12).fill(0);for(const t of S.tracks)if(t.inst!='drums')for(const n of t.notes)w[n.p%12]+=n.l;
  const P={maj:[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],min:[6.33,2.68,3.52,5.38,2.6,3.53,2.54,4.75,3.98,2.69,3.34,3.17]};let best={v:-1e9,key:0,scale:'maj'};
- const av=a=>a.reduce((x,y)=>x+y)/12,ma=av(w);for(const scale in P){const m=av(P[scale]);for(let key=0;key<12;key++){let xy=0,yy=0;for(let i=0;i<12;i++){const y=P[scale][i]-m;xy+=(w[(i+key)%12]-ma)*y;yy+=y*y}const v=xy/Math.sqrt(yy);if(v>best.v)best={v,key,scale}}}return best}
+ const av=a=>a.reduce((x,y)=>x+y)/12,ma=av(w);for(const scale in P){const m=av(P[scale]);for(let key=0;key<12;key++){let xy=0,yy=0;for(let i=0;i<12;i++){const y=P[scale][i]-m;xy+=(w[(i+key)%12]-ma)*y;yy+=y*y}const xx=w.reduce((q,x)=>q+(x-ma)**2,0),inside=SC[scale].reduce((q,d)=>q+w[(key+d)%12],0)/(ma*12||1),v=xy/Math.sqrt(xx*yy||1)+4*inside;if(v>best.v)best={v,key,scale}}}return best}
 const roleOf=t=>t.inst=='drums'?'drums':t.notes.reduce((a,n)=>a+n.p,0)/t.notes.length<48?'bass':t.notes.some(n=>t.notes.some(q=>q!=n&&Math.abs(q.s-n.s)<.1))?'chords':'melody';
 // soft chords and a bass line that follow the melody, one chord per bar
 function addBacking(o,key,scale){o.tracks=o.tracks.filter(t=>!t.backing);
@@ -834,10 +834,14 @@ function addVariety(o,key,scale,base){const inKey=p=>SC[scale].includes((p-key+1
     else{const p=[1,2].map(d=>n.p+(v==2?-d:d)).find(inKey);if(p!==undefined){out[out.length-1]={...n,l:n.l-.5};add(n,{p,s:n.s+n.l-.5,l:.5})}}}}
   if(did){t.notes=out;t.varied=!t.backing;changed++}}
  return changed}
-function polishSong(strength,harm=true,fills=true,back=true,vary=true,base){const o=JSON.parse(JSON.stringify(S)),{key,scale}=findKey(),inKey=p=>SC[scale].includes((p-key+120)%12),done=[],c={pitch:0,time:0,clash:0,fill:0};
+function polishSong(strength,harm=true,fills=true,back=true,vary=true,base){const o=JSON.parse(JSON.stringify(S)),{key,scale}=findKey(),inKey=p=>SC[scale].includes((p-key+120)%12),done=[],c={pitch:0,time:0,clash:0,fill:0,jump:0};
  const tracks=o.tracks.filter(t=>t.notes.length).map(t=>({t,role:roleOf(t)})),order={drums:0,bass:1,chords:2,melody:3};let lead=true;
  for(const{t,role}of tracks.sort((a,b)=>order[a.role]-order[b.role])){
   t.vol={drums:.65,bass:.85,chords:.6,melody:lead?1:.75}[role];if(role=='melody')lead=false;
+  // a lone note far above or below everything around it moves by whole octaves to join its neighbours
+  if(t.inst!='drums'){const solo=t.notes.filter(n=>!t.notes.some(q=>q!=n&&Math.abs(q.s-n.s)<.1)).sort((a,b)=>a.s-b.s),was=solo.map(n=>n.p);
+   solo.forEach((n,i)=>{const near=[...was.slice(Math.max(0,i-4),i),...was.slice(i+1,i+5)].sort((a,b)=>a-b);if(near.length<2)return;const med=near[near.length>>1];
+    if([was[i-1],was[i+1]].every(p=>p===undefined||Math.abs(p-was[i])>7)&&Math.abs(was[i]-med)>9&&near.filter(p=>Math.abs(p-was[i])<=5).length<=1){n.p+=12*Math.round((med-n.p)/12);c.jump++}})}
   for(const n of t.notes){const s0=n.s,s1=n.s+(Math.round(n.s*4)/4-n.s)*strength;if(Math.abs(s1-s0)>.01){n.s=Math.round(s1*1000)/1000;c.time++}
    if(t.inst=='drums')continue;
    if(!inKey(n.p)){n.p+=inKey(n.p-1)?-1:1;c.pitch++}
@@ -873,7 +877,7 @@ function polishUI(strength=.6,harm=true,fills=true,back=true,vary=true,base){if(
  const list=diff.filter(d=>d.w&&d.w.p!=d.n.p).map(d=>`${I[d.t.inst].n}, beat ${+(d.n.s+1).toFixed(2)}: ${nm(d.w.p)} → ${nm(d.n.p)}`);
  const show=polished=>{S=polished?song:orig;render();if(polished)for(const d of diff)document.querySelectorAll(`.n[data-id="${d.n.id}"]`).forEach(x=>x.classList.add('pick'))};
  const shield=document.createElement('div');shield.style.cssText='position:fixed;inset:0;z-index:7999;background:#0003';
- m.innerHTML=`<div class="cd" style="max-height:75vh;overflow:auto"><h3>✨ Polish preview</h3><div>Key: ${NM[song.key]} ${song.scale=='maj'?'major':'minor'}<br>${c.pitch} off-key notes, ${c.clash} clashes, ${c.time} timing fixes, ${c.fill} drum transitions, volumes balanced${c.parts?', '+c.parts+' backing track'+(c.parts>1?'s':'')+' added':''}${c.varied?', variety on '+c.varied+' track'+(c.varied>1?'s':''):vary?'. Variety starts after bar 4, so this song may be too short or have nothing to vary':''}</div>
+ m.innerHTML=`<div class="cd" style="max-height:75vh;overflow:auto"><h3>✨ Polish preview</h3><div>Key: ${NM[song.key]} ${song.scale=='maj'?'major':'minor'}<br>${c.jump} stray high or low notes, ${c.pitch} off-key notes, ${c.clash} clashes, ${c.time} timing fixes, ${c.fill} drum transitions, volumes balanced${c.parts?', '+c.parts+' backing track'+(c.parts>1?'s':'')+' added':''}${c.varied?', variety on '+c.varied+' track'+(c.varied>1?'s':''):vary?'. Variety starts after bar 4, so this song may be too short or have nothing to vary':''}</div>
  <label class="ck"><input type="checkbox" id="pkh" ${harm?'checked':''}> Tighter harmony between melodies</label><label class="ck"><input type="checkbox" id="pkf" ${fills?'checked':''}> Drum transitions</label><label class="ck"><input type="checkbox" id="pkb" ${back?'checked':''}> Add chords and bass</label><label class="ck"><input type="checkbox" id="pkv" ${vary?'checked':''}> Add variety to repeats</label>
  <label class="r">Keep unchanged by variety <select id="pkt">${song.tracks.map((t,i)=>t.backing||!t.notes.length?'':`<option value="${t.id}" ${t.id==c.base?'selected':''}>Track ${i+1} ${I[t.inst].n}</option>`).join('')}</select></label>
  <div style="max-height:72px;overflow:auto;font-size:13px;color:var(--mu)">${list.join('<br>')||(c.parts?'Your notes are unchanged. Chords and bass are new.':'No pitches changed.')}</div>
