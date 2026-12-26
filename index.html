@@ -85,7 +85,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 <section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
 <section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="tls">☁️ Save timeline</button><button id="tll">📂 My timelines</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
-<div id="selbar" class="tb" hidden><b id="sc0"></b><button id="shm" hidden>💾 Save hum</button><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><span id="gp">Loop gap <input id="eg" type="number" step="0.25" inputmode="text" style="width:64px"> beats <button data-x="gap">Apply gap</button></span><button data-x="none">✕ Cancel</button></div>
+<div id="selbar" class="tb" hidden><b id="sc0"></b><button id="sa">☑ All notes</button><button data-x="left">◀ Move</button><button data-x="right">Move ▶</button><button id="shm" hidden>💾 Save hum</button><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><span id="gp">Loop gap <input id="eg" type="number" step="0.25" inputmode="text" style="width:64px"> beats <button data-x="gap">Apply gap</button></span><button data-x="none">✕ Cancel</button></div>
 <div id="rul"></div><div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
 <script>
 const $=s=>document.querySelector(s),ed=$('#ed'),HWF=()=>document.body.classList.contains('mini')?44:132;let HW=132;
@@ -325,7 +325,7 @@ function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null,hol
  L.addEventListener('pointerdown',e=>{if(mode!='sel')return;ac();pick(t.id);const[x,y]=xy(e),el=e.target.closest('.n');L.setPointerCapture(e.pointerId);
   clearTimeout(hold);
   if(el){fresh();const id=el.dataset.id,n=t.notes.find(q=>q.id==id),had=SEL.has(n.id);SEL.add(n.id);
-   d={x,y,id:n.id,had,moved:0,set:t.notes.filter(q=>SEL.has(q.id)).map(q=>({n:q,s:q.s,p:q.p,i:ri(R,q.p,dr)}))}}
+   d={x,y,id:n.id,had,moved:0,set:t.notes.filter(q=>SEL.has(q.id)).map(q=>({n:q,s:q.s,p:q.p,i:ri(R,q.p,dr)})),rest:S.tracks.filter(o=>o!=t).flatMap(o=>o.notes.filter(q=>SEL.has(q.id))).map(q=>({n:q,s:q.s}))}}
   else{const start=()=>{fresh();const box=document.createElement('div');box.className='box';L.append(box);d={x,y,box,base:new Set(SEL),moved:0};selUI()};
    if(e.pointerType!='touch')start();else{hx=e.clientX;hy=e.clientY;hold=setTimeout(()=>{start();navigator.vibrate?.(15)},300)}}
   selUI()});
@@ -333,14 +333,16 @@ function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null,hol
   if(d.box){const l=Math.min(x,d.x),r=Math.max(x,d.x),a=Math.min(y,d.y),b=Math.max(y,d.y);
    SEL=new Set(d.base);for(const n of t.notes){const nx=n.s*ppb,w=Math.max(8,(dr?.25:n.l)*ppb),ny=ri(R,n.p,dr)*rh;if(nx<r&&nx+w>l&&ny<b&&ny+rh>a)SEL.add(n.id)}
    selUI();d.box.style.cssText=`left:${l}px;top:${a}px;width:${r-l}px;height:${b-a}px`;L.append(d.box)}
-  else{const g=S.grid,ds=Math.max(Math.round((x-d.x)/ppb/g)*g,-Math.min(...d.set.map(o=>o.s))),
+  else{const g=S.grid,ds=Math.max(Math.round((x-d.x)/ppb/g)*g,-Math.min(...d.set.map(o=>o.s),...d.rest.map(o=>o.s))),
     di=clamp(Math.round((y-d.y)/rh),-Math.min(...d.set.map(o=>o.i)),R.length-1-Math.max(...d.set.map(o=>o.i)));
-   d.set.forEach(o=>{o.n.s=o.s+ds;o.n.p=di?R[o.i+di]:o.p});drawN(L,t)}};
+   d.set.forEach(o=>{o.n.s=o.s+ds;o.n.p=di?R[o.i+di]:o.p});d.rest.forEach(o=>o.n.s=o.s+ds);drawN(L,t);if(d.rest.length)for(const o of S.tracks){const l=o!=t&&document.querySelector(`.row[data-id="${o.id}"] .lane`);if(l)drawN(l,o)}}};
  L.addEventListener('pointermove',e=>{if(!d){if(Math.hypot(e.clientX-hx,e.clientY-hy)>8)clearTimeout(hold);return}mvS(e);if(d.moved)edgeStart(L,mvS,e)});
  const end=()=>{clearTimeout(hold);edgeStop();if(!d)return;d.box?.remove();if(!d.box&&!d.moved&&d.had)SEL.delete(d.id);const moved=!d.box&&d.moved;d=null;
-  if(moved){overlap(t,t.notes.filter(n=>SEL.has(n.id)));drawN(L,t);save();if(total()!=curTot)render()}selUI()};
+  if(moved){for(const o of S.tracks)overlap(o,o.notes.filter(n=>SEL.has(n.id)));drawN(L,t);save();if(total()!=curTot)render()}selUI()};
  L.addEventListener('pointerup',end);L.addEventListener('pointercancel',end)}
+$('#sa').onclick=()=>{SEL=new Set(S.tracks.flatMap(t=>t.notes.map(n=>n.id)));selUI()};
 $('#selbar').onclick=e=>{const x=e.target.dataset.x;if(!x)return;let msg='';
+ if(x=='left'||x=='right'){const ns=picked(),d=x=='right'?S.grid:-Math.min(S.grid,...ns.map(n=>n.s));for(const n of ns)n.s+=d;for(const o of S.tracks)overlap(o,o.notes.filter(n=>SEL.has(n.id)))}
  if(x=='gap'){const v=clamp(+$('#eg').value||0,-16,64);for(const n of loopsOf()){n.s=Math.max(0,n.s+(n.c||0)*(v-(n.gap||0)));n.gap=v}msg='Loop gap set to '+v+' beats'}
  if(x=='del')S.tracks.forEach(t=>t.notes=t.notes.filter(n=>!SEL.has(n.id)));
  if(x=='loop'){const all=picked(),a=Math.min(...all.map(n=>n.s)),ext=Math.max(...all.map(n=>n.s+n.l))-a,cn=all.map(n=>n.c||0),per=Math.max(0,...all.map(n=>n.per?n.per+(n.gap||0):0)),unit=per||(ext>2?4:1),gap=clamp(+$('#lg').value||0,0,64),len=Math.max(per?Math.max(...cn)-Math.min(...cn)+1:1,Math.ceil((ext-.5)/unit))*unit+gap,was=S.tracks.reduce((c,t)=>c+t.notes.length,0),k=clamp(Math.round(+$('#ln').value)||1,1,64),ids=new Set(SEL);
