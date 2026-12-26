@@ -50,7 +50,7 @@ button{cursor:pointer}button.on{background:var(--ac);color:#fff}
 .cd h3{margin:0;font-size:16px}.r{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}.cd .r button{flex:1}
 button:disabled{opacity:.4}
 #edbar[hidden]{display:none}
-body.editing :is(#rec,#rl,#tch,#ai,#add,#smp,#xp,label:has(#sn),.hd select,.hd [data-a=del],#hint){display:none}
+body.editing :is(#rec,#rl,#tch,#myi,#ai,#add,#smp,#xp,label:has(#sn),.hd select,.hd [data-a=del],#hint){display:none}
 .n.pick{outline:2px solid #fff;outline-offset:-1px;filter:brightness(1.3)}
 .box{position:absolute;border:1px dashed #fff;background:#fff2;pointer-events:none;z-index:5}
 #selbar[hidden]{display:none}
@@ -73,7 +73,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 <button data-s="tool"><span id="mi">✏️</span><small>Tool</small></button><button data-s="record">🎤<small>Record</small></button><button data-s="song">🎼<small>Song</small></button><button data-s="view">🔍<small>View</small></button><button data-s="file">💾<small>File</small></button></div><div id="st"></div>
 <div id="sh" hidden>
 <section id="s-tool" hidden><h3>Tool</h3><button data-m="place">✏️ Place</button><button data-m="del">🧽 Delete</button><button data-m="move">✋ Move notes</button><button data-m="sel">⬚ Select</button><button data-m="nav" class="w">↔️ Scroll only</button></section>
-<section id="s-record" hidden><h3>Record</h3><button id="rec">🎤 Hum</button><button id="tch">🥁 Teach drums</button><label class="w">Hum length<select id="rl"><option value="0">Free</option><option value="4">1 bar</option><option value="8">2 bars</option><option value="16">4 bars</option></select></label><label class="c w"><input type="checkbox" id="sn">Snap hum to key</label></section>
+<section id="s-record" hidden><h3>Record</h3><button id="rec">🎤 Hum</button><button id="tch">🥁 Teach drums</button><button id="myi" class="w">🎙 My instruments</button><label class="w">Hum length<select id="rl"><option value="0">Free</option><option value="4">1 bar</option><option value="8">2 bars</option><option value="16">4 bars</option></select></label><label class="c w"><input type="checkbox" id="sn">Snap hum to key</label></section>
 <section id="s-song" hidden><h3>Song</h3><label>Key<select id="key"></select></label><label>Scale<select id="sc"><option value="maj">Major (happy)</option><option value="min">Minor (moody)</option><option value="pen">Pentatonic</option><option value="all">All notes</option></select></label><label>BPM<input id="bpm" type="number" min="50" max="220"></label><label>Grid<select id="gr"><option value="1">1/4</option><option value="0.5">1/8</option><option value="0.25">1/16</option></select></label><button id="lp">🔁 Loop</button><button id="ff">⏭ Go to end</button><label class="w">New track<select id="ai"></select></label><button id="add" class="w">＋ Add track</button></section>
 <section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
 <section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
@@ -300,26 +300,95 @@ function hum2drums(fr){const g=S.grid,b=bps(),out=[],seen={},mine=taught().lengt
    p=z>.25?2:f&&f<170?0:f&&f<300?4:z<.08?0:1}
   const s=Math.round(x.t*b/g)*g;if(!seen[p+'_'+s]){seen[p+'_'+s]=1;out.push({p,s,l:.25})}}
  return out}
+/* ---------- GITHUB DRUM FOLDER ---------- */
+let GH={repo:'',token:''},ghMsg='';try{GH=JSON.parse(localStorage.getItem('h2s-gh'))||GH}catch{}
+if(!GH.repo&&location.hostname.endsWith('.github.io')){const u=location.hostname.split('.')[0],p=location.pathname.split('/').filter(Boolean)[0];GH.repo=u+'/'+(p&&!p.includes('.')?p:u+'.github.io')}
+const slug=i=>DR[i].toLowerCase().replace(/\W+/g,'-');
+const api=(path,o={})=>fetch(`https://api.github.com/repos/${GH.repo}/contents/${path}`,{cache:'no-store',...o,headers:{Accept:'application/vnd.github+json',...(GH.token?{Authorization:'Bearer '+GH.token}:{})}});
+const b64=u=>{let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(t)},unb64=t=>Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0));
+async function ghGet(path){const r=await api(path);if(r.status==404)return null;if(!r.ok)throw Error('GitHub error '+r.status);return r.json()}
+async function ghWrite(path,bytes){const old=await ghGet(path);if(!bytes&&!old)return;const r=await api(path,{method:bytes?'PUT':'DELETE',body:JSON.stringify({message:(bytes?'Save ':'Delete ')+path,sha:old?.sha,content:bytes?b64(bytes):undefined})});if(!r.ok)throw Error('GitHub error '+r.status)}
+let ghQ=Promise.resolve();const MINE={};
+const ghSay=m=>{ghMsg=m;const e=$('#ghs');if(e)e.textContent=m};
+function ghSync(dir,name,wav,meta){if(!GH.repo||!GH.token){ghSay('Saved on this phone only. Connect GitHub in Teach drums to back it up.');return Promise.resolve(false)}
+ ghSay('Saving to GitHub…');return ghQ=ghQ.then(async()=>{await ghWrite(`${dir}/${name}.wav`,wav);await ghWrite(`${dir}/${name}.json`,wav?new TextEncoder().encode(JSON.stringify(meta)):null);ghSay(wav?'Saved to GitHub ✓':'Removed from GitHub ✓');return true}).catch(e=>{ghSay('GitHub save failed: '+e.message+'. Check the repo and token.');return false})}
+async function local(key,bytes){try{const c=await caches.open('h2s-snd'),u='snd/'+key;if(bytes===undefined){const r=await c.match(u);return r?new Uint8Array(await r.arrayBuffer()):null}bytes?await c.put(u,new Response(bytes)):await c.delete(u)}catch{return null}}
+async function getWav(dir,name){const k=dir+'/'+name;let b=MINE[k]||await local(k);if(!b){const f=GH.repo&&await ghGet(k+'.wav');if(!f)return null;b=unb64(f.content);local(k,b)}return MINE[k]=b}
+function putWav(dir,name,wav,meta){const k=dir+'/'+name;if(wav)MINE[k]=wav;else delete MINE[k];local(k,wav);return ghSync(dir,name,wav,meta)}
+async function ghLoad(){if(!GH.repo)return;try{const list=await ghGet('drums');let n=0;for(let i=0;i<DR.length;i++){if(!list?.some(f=>f.name==slug(i)+'.json'))continue;const f=await ghGet(`drums/${slug(i)}.json`);KIT[i]=JSON.parse(atob(f.content));delete MINE['drums/'+slug(i)];await local('drums/'+slug(i),null);n++}saveKit();ghSay('Loaded '+n+' drums from GitHub')}catch(e){ghSay('Could not load from GitHub: '+e.message)}}
+const decode=b=>ac().decodeAudioData(b.slice().buffer);
+function playBuf(d,sr){ac();stop();const b=ctx.createBuffer(1,d.length,sr);b.getChannelData(0).set(d);const x=ctx.createBufferSource();x.buffer=b;x.connect(ctx.destination);x.start()}
+async function playMine(i){ac();try{const b=await getWav('drums',slug(i));if(!b)return ghSay('No recording of '+DR[i]+' yet. Record it once.');const a=await decode(b);playBuf(a.getChannelData(0),a.sampleRate)}catch(e){ghSay('Could not play: '+e.message)}}
+function monoWav(chunks,sr){const n=chunks.reduce((a,c)=>a+c.length,0),v=new DataView(new ArrayBuffer(44+n*2)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0))),u=(o,x)=>v.setUint32(o,x,true),h=(o,x)=>v.setUint16(o,x,true);
+ w(0,'RIFF');u(4,36+n*2);w(8,'WAVEfmt ');u(16,16);h(20,1);h(22,1);u(24,sr);u(28,sr*2);h(32,2);h(34,16);w(36,'data');u(40,n*2);let o=44;for(const c of chunks)for(const x of c){v.setInt16(o,clamp(x,-1,1)*32767,true);o+=2}return new Uint8Array(v.buffer)}
+/* ---------- MY INSTRUMENTS ---------- */
+let CI={};try{CI=JSON.parse(localStorage.getItem('h2s-inst'))||{}}catch{}
+const BUF={},esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function reg(id){const c=CI[id],r=c.root;I[id]={n:'🎙 '+esc(c.name),lo:r-12,hi:r+12,c:'#4dd6d0'};RNG[id]=[r-24,r+24];
+ IN[id]=(m,t,d,v)=>{const b=BUF[id];if(!b)return;const x=ctx.createBufferSource(),g=ctx.createGain(),rate=2**((m-CI[id].root)/12),end=t+(CI[id].whole?b.duration/rate:d);x.buffer=b;x.playbackRate.value=rate;g.gain.setValueAtTime(v*.9,t);g.gain.setTargetAtTime(0,end,.04);x.connect(g);g.connect(bus);x.start(t);x.stop(end+.3)}}
+const saveCI=()=>{try{localStorage.setItem('h2s-inst',JSON.stringify(CI))}catch{}},refreshI=()=>{$('#ai').innerHTML=opts($('#ai').value||'piano')};
+async function loadBuf(id){try{const b=await getWav('instruments',id);if(b)BUF[id]=await new OfflineAudioContext(1,1,44100).decodeAudioData(b.slice().buffer)}catch{}}
+function dropI(id){delete CI[id];delete I[id];delete BUF[id];for(const t of S.tracks)if(t.inst==id)t.inst='piano';saveCI();save();refreshI();render()}
+async function ciLoad(){if(!GH.repo)return;try{const list=await ghGet('instruments');if(!list&&!await ghGet(''))return;const ids=(list||[]).filter(f=>f.name.endsWith('.json')).map(f=>f.name.slice(0,-5));
+ for(const id of ids){const f=await ghGet(`instruments/${id}.json`);CI[id]={...JSON.parse(new TextDecoder().decode(unb64(f.content))),gh:true};delete MINE['instruments/'+id];await local('instruments/'+id,null);reg(id);await loadBuf(id)}
+ for(const id in CI)if(CI[id].gh&&!ids.includes(id))dropI(id);saveCI();refreshI();render()}catch(e){ghSay('Could not load instruments: '+e.message)}}
+function framesOf(d,sr){const fr=[],step=Math.round(sr*.02),buf=new Float32Array(2048);for(let i=0;i<d.length;i+=step){buf.fill(0);buf.set(d.subarray(i,i+2048));const q=detect(buf);q.t=i/sr;fr.push(q)}return fr}
+function rootOf(d,sr){const p=framesOf(d,sr).filter(f=>f.f).map(f=>Math.round(69+12*Math.log2(f.f/440))).sort((a,b)=>a-b);return p.length?p[p.length>>1]:60}
+let IR=null;
+function irStop(){if(!IR)return null;const r=IR;IR=null;clearTimeout(r.to);r.tap.onaudioprocess=null;r.tap.disconnect();r.src.disconnect();r.stream.getTracks().forEach(x=>x.stop());return r}
+function instUI(){const m=$('#rcm');m.hidden=false;m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🎙 My instruments</h3><div style="color:var(--mu)">Record one clear sound or note, up to 6 seconds.</div>
+ <button id="inew" class="on">⏺ Record new sound</button>${Object.entries(CI).map(([id,c])=>`<div class="r"><span style="flex:1 0 100%">${esc(c.name)} · ${nm(c.root)}</span><button data-p="${id}">▶ Play</button><button data-e="${id}">✎ Edit</button><button data-d="${id}">🗑 Delete</button></div>`).join('')}<div id="ghs" style="color:var(--mu)">${ghMsg}</div><button id="idone">Done</button></div>`;
+ $('#inew').onclick=()=>irToggle();$('#idone').onclick=()=>{irStop();m.hidden=true};
+ m.querySelectorAll('[data-p]').forEach(x=>x.onclick=async()=>{const id=x.dataset.p;ac();if(!BUF[id])await loadBuf(id);if(BUF[id])playBuf(BUF[id].getChannelData(0),BUF[id].sampleRate)});
+ m.querySelectorAll('[data-e]').forEach(x=>x.onclick=()=>editSound(x.dataset.e));
+ m.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{const id=x.dataset.d;if(!confirm('Delete '+CI[id].name+'? Tracks using it switch to piano.'))return;putWav('instruments',id,null);dropI(id);instUI()})}
+async function irToggle(id){if(IR){const r=irStop(),sr=ctx.sampleRate,all=new Float32Array(r.pcm.reduce((a,c)=>a+c.length,0));let o=0;for(const c of r.pcm){all.set(c,o);o+=c.length}
+  const mx=all.reduce((a,x)=>Math.max(a,Math.abs(x)),0);if(mx<.02){instUI();return alert('Heard nothing. Move closer to the mic and try again.')}
+  const loud=x=>Math.abs(x)>mx*.04,d=all.slice(Math.max(0,all.findIndex(loud)-sr/100),all.findLastIndex(loud)+sr/10);return openEditor(r.id,d,sr,true)}
+ ac();stop();let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch{return alert('Mic blocked. Allow microphone access and try again.')}
+ if(IR||$('#rcm').hidden)return stream.getTracks().forEach(x=>x.stop());
+ const src=ctx.createMediaStreamSource(stream),tap=ctx.createScriptProcessor(2048,1,1),pcm=[];src.connect(tap);tap.connect(ctx.destination);tap.onaudioprocess=e=>pcm.push(e.inputBuffer.getChannelData(0).slice());
+ IR={stream,src,tap,pcm,id,to:setTimeout(()=>irToggle(),6000)};const b=$('#inew');if(b)b.textContent='⏹ Stop recording'}
+async function editSound(k){try{const drum=typeof k=='number',b=await getWav(drum?'drums':'instruments',drum?slug(k):k);if(!b)return alert('No audio saved for this sound. Record it once.');const a=await decode(b);openEditor(k,a.getChannelData(0).slice(),a.sampleRate)}catch(e){alert('Could not open sound: '+e.message)}}
+function openEditor(k,d,sr,fresh){const drum=typeof k=='number',c=drum?null:CI[k]||{name:'My sound '+(Object.keys(CI).length+1),root:rootOf(d,sr)},root=c&&(fresh?rootOf(d,sr):c.root),m=$('#rcm');m.hidden=false;
+ const range=(id,t,min,max,v)=>`<label>${t}<input id="${id}" type="range" min="${min}" max="${max}" value="${v}" style="width:100%"></label>`;
+ m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>✎ ${drum?DR[k]:'Instrument'}</h3>
+ ${drum?'':`<label>Name <input id="en" value="${esc(c.name)}" maxlength="24"></label><label>Base note <select id="er">${Array.from({length:61},(_,i)=>i+30).map(p=>`<option value="${p}" ${p==clamp(root,30,90)?'selected':''}>${nm(p)}</option>`).join('')}</select></label><label><input type="checkbox" id="ew" ${c.whole?'checked':''}> Always play the whole sound</label>`}
+ ${range('ea','Trim start',0,95,0)}${range('eb','Trim end',5,100,100)}${range('ev','Volume %',25,300,100)}
+ <div class="r"><button id="ep">▶ Play</button><button id="es" class="on">Save</button></div><div class="r">${drum?'':'<button id="ere">⏺ Re-record</button>'}<button id="ex">Cancel</button></div></div>`;
+ const out=()=>{const a=+$('#ea').value/100,z=Math.max(a+.02,+$('#eb').value/100),g=+$('#ev').value/100;return d.slice(a*d.length|0,z*d.length|0).map(x=>clamp(x*g,-1,1))},back=()=>drum?teachUI():instUI();
+ $('#ep').onclick=()=>playBuf(out(),sr);$('#ex').onclick=back;
+ if(!drum)$('#ere').onclick=()=>{instUI();irToggle(k)};
+ $('#es').onclick=async()=>{const o=out(),wav=monoWav([o],sr);
+  if(drum){const fr=framesOf(o,sr),got=hits(fr).map(i=>feat(fr,i));if(!got.length)return alert('No hits left in this trim. Keep more of the sound.');KIT[k]=got.slice(0,8);saveKit();putWav('drums',slug(k),wav,KIT[k]);return back()}
+  const id=k||'c_'+uid(),meta={name:$('#en').value.trim()||'My sound',root:+$('#er').value,whole:$('#ew').checked};CI[id]=meta;reg(id);saveCI();refreshI();render();
+  const p=putWav('instruments',id,wav,meta);await loadBuf(id);back();if(await p&&CI[id]){CI[id].gh=true;saveCI()}}}
 /* ---------- TEACH DRUM SOUNDS ---------- */
 let TC=null;
 function teachUI(msg){const m=$('#rcm');m.hidden=false;m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🥁 Teach your drum sounds</h3>
  <div style="color:var(--mu)">${msg||'Tap Hear to play the original 4 times. Then tap Record and copy it 4 times with a short gap between each. Teach at least 2 drums.'}</div>
- ${DR.map((n,i)=>`<div class="r"><span style="flex:1">${n} · ${KIT[i]?.length||0} saved</span><button data-hear="${i}" ${TC?'disabled':''} style="flex:none" aria-label="Hear ${n}">🔊 Hear</button><button data-rec="${i}" ${TC?'disabled':''} style="flex:none">⏺ Record</button><button data-clr="${i}" ${TC||!KIT[i]?'disabled':''} style="flex:none" aria-label="Clear ${n}">✕</button></div>`).join('')}
+ ${DR.map((n,i)=>`<div class="r"><span style="flex:1 0 100%">${n} · ${KIT[i]?.length||0} saved</span><button data-hear="${i}" ${TC?'disabled':''} style="flex:none" aria-label="Hear ${n}">🔊 Hear</button><button data-mine="${i}" ${TC?'disabled':''} style="flex:none" aria-label="Play my ${n}">▶ Mine</button><button data-ed="${i}" ${TC||!KIT[i]?'disabled':''} style="flex:none">✎ Edit</button><button data-rec="${i}" ${TC?'disabled':''} style="flex:none">⏺ Record</button><button data-clr="${i}" ${TC||!KIT[i]?'disabled':''} style="flex:none" aria-label="Clear ${n}">✕</button></div>`).join('')}
+ <div id="ghs" style="color:var(--mu)">${ghMsg}</div>
+ <details ${GH.token?'':'open'}><summary>GitHub folder</summary><input id="ghr" placeholder="username/repo" autocapitalize="off" style="width:100%;margin:8px 0" value="${GH.repo.replace(/"/g,'')}"><input id="ght" type="password" placeholder="Access token" style="width:100%;margin-bottom:8px" value="${GH.token.replace(/"/g,'')}"><button id="ghc" style="width:100%" ${TC?'disabled':''}>Connect and load</button></details>
  <div class="r"><button data-done>Done</button></div></div>`;
+ m.querySelectorAll('[data-ed]').forEach(x=>x.onclick=()=>editSound(+x.dataset.ed));
+ m.querySelectorAll('[data-mine]').forEach(x=>x.onclick=()=>playMine(+x.dataset.mine));
+ $('#ghc').onclick=async()=>{GH={repo:$('#ghr').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$|\.git$/g,''),token:$('#ght').value.trim()};try{localStorage.setItem('h2s-gh',JSON.stringify(GH))}catch{}await ghLoad();await ciLoad();if(!m.hidden&&!TC)teachUI()};
  m.querySelectorAll('[data-hear]').forEach(x=>x.onclick=()=>{ac();stop();for(let k=0;k<4;k++)note('drums',+x.dataset.hear,ctx.currentTime+.05+k*.6,.5,1)});
  m.querySelectorAll('[data-rec]').forEach(x=>x.onclick=()=>teach(+x.dataset.rec));
- m.querySelectorAll('[data-clr]').forEach(x=>x.onclick=()=>{delete KIT[x.dataset.clr];saveKit();teachUI()});
+ m.querySelectorAll('[data-clr]').forEach(x=>x.onclick=()=>{const i=+x.dataset.clr;if(!confirm('Delete your '+DR[i]+' recording?'))return;delete KIT[i];delete MINE[i];saveKit();putWav('drums',slug(i),null);teachUI()});
  m.querySelector('[data-done]').onclick=()=>{teachStop();m.hidden=true}}
 const saveKit=()=>{try{localStorage.setItem('h2s-kit',JSON.stringify(KIT))}catch{}};
-function teachStop(){if(!TC)return;clearInterval(TC.iv);TC.stream?.getTracks().forEach(x=>x.stop());TC.src?.disconnect();TC=null}
+function teachStop(){if(!TC)return;clearInterval(TC.iv);TC.stream?.getTracks().forEach(x=>x.stop());TC.src?.disconnect();if(TC.tap){TC.tap.onaudioprocess=null;TC.tap.disconnect()}TC=null}
 async function teach(d){if(TC)return;const me=TC={};ac();stop();
  try{me.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch{TC=null;teachUI('Mic blocked. Allow microphone access and try again.');return}
  if(TC!==me){me.stream.getTracks().forEach(x=>x.stop());return}
  const an=ctx.createAnalyser();an.fftSize=2048;me.src=ctx.createMediaStreamSource(me.stream);me.src.connect(an);
- const buf=new Float32Array(2048),fr=[],t0=ctx.currentTime+.4;teachUI('Get ready…');let live=0;
+ const pcm=[];me.tap=ctx.createScriptProcessor(2048,1,1);me.src.connect(me.tap);me.tap.connect(ctx.destination);let live=0;me.tap.onaudioprocess=e=>{if(live)pcm.push(e.inputBuffer.getChannelData(0).slice())};
+ const buf=new Float32Array(2048),fr=[],t0=ctx.currentTime+.4;teachUI('Get ready…');
  me.iv=setInterval(()=>{const t=ctx.currentTime-t0;if(t<0)return;if(!live){live=1;teachUI('● Make your '+DR[d]+' sound 4 times now')}
   an.getFloatTimeDomainData(buf);const q=detect(buf);q.t=t;fr.push(q);if(t<4)return;
-  const got=hits(fr).map(i=>feat(fr,i));teachStop();if(got.length){KIT[d]=got.slice(0,8);saveKit()}
+  const got=hits(fr).map(i=>feat(fr,i));teachStop();if(got.length){KIT[d]=got.slice(0,8);saveKit();putWav('drums',slug(d),monoWav(pcm,ctx.sampleRate),KIT[d])}
   teachUI(got.length?'Heard '+got.length+' '+DR[d]+' hits. If that count is off, record it again.':'Heard nothing. Move closer to the mic and try again.')},20)}
 function fillGaps(notes,fr){const g=S.grid,b=bps(),snd=[],out=[...notes];let a=null,z=0;
  for(const x of fr){if(x.rms<.012)continue;if(a!==null&&x.t-z>.25){snd.push([a,z]);a=null}if(a===null)a=x.t;z=x.t}
@@ -450,7 +519,7 @@ const closeMenu=()=>sh.hidden=true;
 const openSheet=n=>{sh.hidden=false;sh.querySelectorAll('section').forEach(x=>x.hidden=x.id!='s-'+n)};
 const setMode=m=>{mode=m;$('#mi').textContent=ICON[m];sh.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m==m));ed.dataset.m=m;if(m!='sel')SEL.clear();closeMenu();if(curTot){render();selUI()}};
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)openSheet(b.dataset.s)});
-sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','add','smp','clr','xp','ff'].includes(b.id))closeMenu()};
+sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','myi','add','smp','clr','xp','ff'].includes(b.id))closeMenu()};
 ['touchstart','touchmove','wheel'].forEach(v=>ed.addEventListener(v,()=>ut=Date.now(),{passive:true}));
 async function exportWav(){const end=endB();if(!S.tracks.some(t=>!t.mute&&t.notes.length))return st('Nothing to export: add or unmute some notes first');
  ac();stop();st('Making your audio file…');const sr=ctx.sampleRate,off=new OfflineAudioContext(2,Math.ceil((end/bps()+3)*sr),sr),keep=[ctx,bus,comp,cv,nb];
@@ -463,13 +532,16 @@ async function exportWav(){const end=endB();if(!S.tracks.some(t=>!t.mute&&t.note
  $('#dl').onclick=()=>{const x=document.createElement('a');x.href=url;x.download=file.name;document.body.append(x);x.click();x.remove()};
  $('#shr').hidden=!navigator.canShare?.({files:[file]});$('#shr').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
  $('#xx').onclick=()=>{m.hidden=true;URL.revokeObjectURL(url)}}
-$('#xp').onclick=exportWav;
+$('#xp').onclick=exportWav;$('#myi').onclick=instUI;
 const de=document.documentElement;
 $('#fs').onclick=()=>{closeMenu();const f=de.requestFullscreen||de.webkitRequestFullscreen;if(!f)return st('On iPhone, use File → Install app for full screen');document.fullscreenElement||document.webkitFullscreenElement?(document.exitFullscreen||document.webkitExitFullscreen).call(document):f.call(de)};
 let dip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e});
 $('#ins').onclick=()=>{closeMenu();if(dip){dip.prompt();dip=null}else alert('iPhone: open in Safari, tap Share, then "Add to Home Screen".\nAndroid: open the Chrome menu, then "Install app" or "Add to Home screen".')};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(innerWidth<500)document.body.classList.add('mini');HW=HWF();
-setMode('place');
+for(const id in CI){reg(id);loadBuf(id)}
+for(const t of S.tracks)if(!I[t.inst])t.inst='piano';
+refreshI();setMode('place');
 render();
+ghLoad().then(ciLoad);
 </script></body></html>
