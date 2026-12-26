@@ -78,7 +78,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 <section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
 <section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
-<div id="selbar" class="tb" hidden><b id="sc0"></b><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><button data-x="none">✕ Deselect</button></div>
+<div id="selbar" class="tb" hidden><b id="sc0"></b><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><button data-x="none">✕ Cancel</button></div>
 <div id="rul"></div><div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
 <script>
 const $=s=>document.querySelector(s),ed=$('#ed'),HWF=()=>document.body.classList.contains('mini')?44:132;let HW=132;
@@ -88,7 +88,7 @@ const I={piano:{n:'🎹 Piano',lo:48,hi:72,c:'#5ab0ff'},guitar:{n:'🎸 Guitar',
 const DR=['Kick','Snare','Hi-hat','Open hat','Tom','Crash','Splash'],DO=[5,6,2,3,4,1,0];
 const uid=()=>Math.random().toString(36).slice(2,8),mtof=m=>440*2**((m-69)/12),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const nm=m=>NM[m%12]+(Math.floor(m/12)-1);
-let ut=0,mode='place',S,ppb=48,pos=0,playing=false,b0,t0,sch,timer,curTot=0,D=null,D2=0,R_=null;
+let prevMode='place',ut=0,mode='place',S,ppb=48,pos=0,playing=false,b0,t0,sch,timer,curTot=0,D=null,D2=0,R_=null;
 
 function demo(){const T=(inst,notes)=>({id:uid(),inst,oct:0,mute:false,notes:notes.map(([p,s,l])=>({id:uid(),p,s,l}))});
  const dr=[];for(let b=0;b<16;b+=.5)dr.push([2,b,.25]);for(let b=0;b<16;b++)dr.push([b%2?1:0,b,.25]);
@@ -197,7 +197,7 @@ function render(){const sl=ed.scrollLeft,stp=ed.scrollTop,T=curTot=total(),W=T*p
   if(VS[k]==null){const R=rows(t),ps=t.notes.map(n=>n.p).sort((a,b)=>a-b),m=ps.length?ps[ps.length>>1]:t.inst=='drums'?0:(I[t.inst].lo+I[t.inst].hi)/2+t.oct*12;
    VS[k]=Math.max(0,ri(R,m,t.inst=='drums')*RH(t)-vp.clientHeight/2)}
   vp.scrollTop=VS[k]}
- sx();mv()}
+ sx();mv();markAll()}
 const VS={},sx=()=>{ed.style.setProperty('--sx',ed.scrollLeft+'px');const m=$('#rul .rm');if(m)m.style.transform=`translateX(${-ed.scrollLeft}px)`};
 function side(){document.body.classList.toggle('mini');HW=HWF();render()}
 ed.addEventListener('scroll',sx,{passive:true});
@@ -223,7 +223,7 @@ function bind(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';
  L.onpointercancel=()=>{if(D&&D.mode=='new'&&D.n)t.notes=t.notes.filter(q=>q!==D.n);D=null;drawN(L,t)}}
 
 ed.addEventListener('click',e=>{const hd=e.target.closest('.hd');if(!hd)return;const t=S.tracks.find(x=>x.id==hd.parentNode.dataset.id);pick(t.id);const a=e.target.dataset.a;if(a=='side'){side();return}
- if(a=='all'){setMode('sel');SEL=new Set(t.notes.map(n=>n.id));selUI();return}
+ if(a=='all'){if(allOn(t))return setMode(prevMode);if(!t.notes.length)return st('This track has no notes to select');st('');setMode('sel');SEL=new Set(t.notes.map(n=>n.id));selUI();return}
  if(a=='wipe'){if(!t.notes.length||!confirm('Clear all notes from this track?'))return;t.notes.forEach(n=>SEL.delete(n.id));t.notes=[];save();render();selUI();return}
  if(a=='up'||a=='dn'){const d=a=='up'?1:-1;if(Math.abs(t.oct+d)>2)return;t.oct+=d;t.notes.forEach(n=>n.p+=12*d);const k=t.id+t.inst;if(t.notes.length)VS[k]=Math.max(0,VS[k]-d*SC[S.scale].length*RH(t));else delete VS[k]}
  else if(a=='mute')t.mute=!t.mute;
@@ -237,9 +237,11 @@ function zoom(v){const c=(ed.scrollLeft+ed.clientWidth/2-HW)/ppb;ppb=clamp(v,10,
 /* ---------- MULTI SELECT ---------- */
 let SEL=new Set();
 const picked=()=>S.tracks.flatMap(t=>t.notes.filter(n=>SEL.has(n.id)));
-function selUI(){S.tracks.forEach(t=>{const L=document.querySelector(`.row[data-id="${t.id}"] .lane`);if(L)drawN(L,t)});
+const allOn=t=>mode=='sel'&&t.notes.length>0&&t.notes.every(n=>SEL.has(n.id));
+function markAll(){for(const t of S.tracks){const b=document.querySelector(`.row[data-id="${t.id}"] [data-a=all]`);if(!b)continue;const on=allOn(t);b.textContent=on?'Cancel':'All';b.title=on?'Deselect and close':'Select all notes';b.classList.toggle('on',on)}}
+function selUI(){markAll();S.tracks.forEach(t=>{const L=document.querySelector(`.row[data-id="${t.id}"] .lane`);if(L)drawN(L,t)});
  const n=picked().length;$('#selbar').hidden=mode!='sel';$('#sc0').textContent=n?n+' selected':'Tap notes or drag a box';
- $('#selbar').querySelectorAll('[data-x]').forEach(b=>b.disabled=!n)}
+ $('#selbar').querySelectorAll('[data-x]').forEach(b=>b.disabled=!n&&b.dataset.x!='none')}
 function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null;
  const xy=e=>{const r=L.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
  L.addEventListener('pointerdown',e=>{if(mode!='sel')return;ac();pick(t.id);const[x,y]=xy(e),el=e.target.closest('.n');L.setPointerCapture(e.pointerId);
@@ -264,7 +266,7 @@ $('#selbar').onclick=e=>{const x=e.target.dataset.x;if(!x)return;let msg='';
   for(const t of S.tracks){const src=t.notes.filter(n=>SEL.has(n.id));for(let i=1;i<=k;i++)for(const n of src){const c={...n,id:uid(),s:n.s+i*len};
     if(!t.notes.some(q=>q.p==c.p&&q.s==c.s))t.notes.push(c)}}
   SEL=ids;const added=S.tracks.reduce((c,t)=>c+t.notes.length,0)-was;msg=added?'Added '+added+' notes ('+k+' copies)':'Those copies are already there'}
- if(x=='del'||x=='none')SEL.clear();
+ if(x=='del'||x=='none'){save();return setMode(prevMode),selUI()}
  if(x!='none'){save();render()}selUI();if(msg)$('#sc0').textContent=msg};
 
 /* ---------- HUM RECORDING ---------- */
@@ -517,7 +519,7 @@ $('#smp').onclick=()=>{if(S.tracks.some(t=>t.notes.length)&&!confirm('Replace yo
 const ICON={place:'✏️',del:'🧽',move:'✋',sel:'⬚',nav:'↔️'},sh=$('#sh');
 const closeMenu=()=>sh.hidden=true;
 const openSheet=n=>{sh.hidden=false;sh.querySelectorAll('section').forEach(x=>x.hidden=x.id!='s-'+n)};
-const setMode=m=>{mode=m;$('#mi').textContent=ICON[m];sh.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m==m));ed.dataset.m=m;if(m!='sel')SEL.clear();closeMenu();if(curTot){render();selUI()}};
+const setMode=m=>{mode=m;if(m!='sel')prevMode=m;$('#mi').textContent=ICON[m];sh.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m==m));ed.dataset.m=m;if(m!='sel')SEL.clear();closeMenu();if(curTot){render();selUI()}};
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)openSheet(b.dataset.s)});
 sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','myi','dls','add','smp','clr','xp','ff'].includes(b.id))closeMenu()};
 ['touchstart','touchmove','wheel'].forEach(v=>ed.addEventListener(v,()=>ut=Date.now(),{passive:true}));
