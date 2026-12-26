@@ -787,7 +787,39 @@ function findKey(){const w=Array(12).fill(0);for(const t of S.tracks)if(t.inst!=
  const P={maj:[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],min:[6.33,2.68,3.52,5.38,2.6,3.53,2.54,4.75,3.98,2.69,3.34,3.17]};let best={v:-1e9,key:0,scale:'maj'};
  const av=a=>a.reduce((x,y)=>x+y)/12,ma=av(w);for(const scale in P){const m=av(P[scale]);for(let key=0;key<12;key++){let xy=0,yy=0;for(let i=0;i<12;i++){const y=P[scale][i]-m;xy+=(w[(i+key)%12]-ma)*y;yy+=y*y}const v=xy/Math.sqrt(yy);if(v>best.v)best={v,key,scale}}}return best}
 const roleOf=t=>t.inst=='drums'?'drums':t.notes.reduce((a,n)=>a+n.p,0)/t.notes.length<48?'bass':t.notes.some(n=>t.notes.some(q=>q!=n&&Math.abs(q.s-n.s)<.1))?'chords':'melody';
-function polishSong(strength,harm=true,fills=true){const o=JSON.parse(JSON.stringify(S)),{key,scale}=findKey(),inKey=p=>SC[scale].includes((p-key+120)%12),done=[],c={pitch:0,time:0,clash:0,fill:0};
+// soft chords and a bass line that follow the melody, one chord per bar
+function addBacking(o,key,scale){o.tracks=o.tracks.filter(t=>!t.backing);
+ const live=o.tracks.filter(t=>t.inst!='drums'&&t.notes.length),roles=live.map(roleOf),mel=live.filter((t,i)=>roles[i]=='melody').flatMap(t=>t.notes);if(!mel.length)return 0;
+ const sc=SC[scale],tri=(scale=='maj'?[0,3,4,5,1]:[0,3,4,5,6,2]).map(d=>[0,2,4].map(k=>(key+sc[(d+k)%7])%12)),ch=[],bs=[],g1=uid(),g2=uid(),end=Math.max(...mel.map(n=>n.s+n.l)),bars=Math.ceil(end/4-.05);
+ const add=(to,p,s,l,g,gn)=>to.push({id:uid(),p,s,l,g,gn});
+ for(let b=0;b<bars;b++){const a=b*4,near=mel.filter(n=>n.s<a+4&&n.s+n.l>a);if(!near.length)continue;
+  const score=(c,i)=>near.reduce((x,n)=>x+(Math.min(n.s+n.l,a+4)-Math.max(n.s,a))*(c.includes(n.p%12)?1:-.5)*(Math.abs(n.s%2)<.1?2:1),0)+((b==0||b==bars-1)&&i==0?2:0)-i*.01;
+  const c=tri.map((c,i)=>[score(c,i),c]).sort((x,y)=>y[0]-x[0])[0][1],root=48+c[0];
+  [root,root+(c[1]-c[0]+12)%12,root+(c[2]-c[0]+12)%12].forEach(p=>add(ch,p,a,3.9,g1,'Backing chords'));
+  add(bs,36+c[0],a,1.9,g2,'Backing bass');add(bs,36+c[2],a+2,1.9,g2,'Backing bass')}
+ let count=0;const track=(inst,notes,vol)=>{const{lo,hi}=I[inst],ps=notes.map(n=>n.p).sort((x,y)=>x-y);o.tracks.push({id:uid(),inst,vol,mute:false,backing:true,oct:clamp(Math.round((ps[ps.length>>1]-(lo+hi)/2)/12),-2,2),notes});count++};
+ if(ch.length&&!roles.includes('chords'))track('pad',ch,.35);if(bs.length&&!roles.includes('bass'))track('bass',bs,.8);
+ if(!o.tracks.some(t=>t.id==o.sel))o.sel=o.tracks[0].id;return count}
+const baseTrack=ts=>ts.find(t=>!t.backing&&t.inst!='drums'&&t.notes.length&&roleOf(t)=='melody')||ts.find(t=>!t.backing&&t.notes.length);
+// the first 4 bars stay as they are; later 4-bar sections of every other track change a little
+function addVariety(o,key,scale,base){const inKey=p=>SC[scale].includes((p-key+120)%12),sec=n=>Math.floor(n.s/16+1e-6);let changed=0;
+ for(const t of o.tracks){if(t.id==base||t.varied||!t.notes.length)continue;const out=[],groups={},drums=t.inst=='drums',role=drums?'drums':roleOf(t);let did=0;
+  for(const n of t.notes)(groups[Math.round(n.s*8)]??=[]).push(n);
+  for(const g of Object.values(groups)){const n=g[0],k=sec(n),v=k?(k-1)%3+1:0,add=(q,x)=>{out.push({...q,...x,id:uid()});did=1};
+   if(v&&!drums&&g.length>=3&&n.l>=2){const c=[...g].sort((a,b)=>a.p-b.p);
+    if(v==1){c.forEach(q=>{out.push({...q,l:q.l/2-.1});add(q,{s:q.s+q.l/2,l:q.l/2})})}
+    else if(v==2){const steps=Math.floor(n.l/.5);out.push({...c[0],l:.5});for(let i=1;i<steps;i++)add(c[[0,1,2,1][i%4]%c.length],{s:n.s+i*.5,l:.5});did=1}
+    else{out.push(...g);const p=[10,11].map(d=>c[0].p+d).find(inKey);if(p!==undefined&&!c.some(q=>q.p%12==p%12))add(c[0],{p})}
+    continue}
+   out.push(...g);if(!v)continue;const bar=Math.floor(n.s/4+1e-6),at=n.s-bar*4;
+   if(drums){const has=(p,s)=>t.notes.some(q=>q.p==p&&Math.abs(q.s-s)<.1),hit=(p,s)=>{if(!has(p,s))add(n,{p,s,l:.25})};
+    if(v==1&&Math.abs(at-2)<.1)hit(0,n.s+.5);if(v==2&&Math.abs(at-3)<.1)hit(3,n.s+.5);if(v==3&&g.some(q=>q.p==2))hit(2,n.s+.25)}
+   else if(g.length==1&&n.l>=1&&bar%2==1){
+    if(role=='bass'){out[out.length-1]={...n,l:n.l-.5};add(n,{p:v==2?n.p+12:n.p,s:n.s+n.l-.5,l:.4})}
+    else{const p=[1,2].map(d=>n.p+(v==2?-d:d)).find(inKey);if(p!==undefined){out[out.length-1]={...n,l:n.l-.5};add(n,{p,s:n.s+n.l-.5,l:.5})}}}}
+  if(did){t.notes=out;t.varied=!t.backing;changed++}}
+ return changed}
+function polishSong(strength,harm=true,fills=true,back=true,vary=true,base){const o=JSON.parse(JSON.stringify(S)),{key,scale}=findKey(),inKey=p=>SC[scale].includes((p-key+120)%12),done=[],c={pitch:0,time:0,clash:0,fill:0};
  const tracks=o.tracks.filter(t=>t.notes.length).map(t=>({t,role:roleOf(t)})),order={drums:0,bass:1,chords:2,melody:3};let lead=true;
  for(const{t,role}of tracks.sort((a,b)=>order[a.role]-order[b.role])){
   t.vol={drums:.65,bass:.85,chords:.6,melody:lead?1:.75}[role];if(role=='melody')lead=false;
@@ -807,7 +839,7 @@ function polishSong(strength,harm=true,fills=true){const o=JSON.parse(JSON.strin
    dt.notes=dt.notes.filter(n=>n.s<b-1||n.s>=b||n.p==0);
    [[1,-1],[1,-.75],[4,-.5],[4,-.25]].forEach(([p,d])=>dt.notes.push({...ref,id:uid(),p,s:b+d,l:.25}));
    if(!dt.notes.some(n=>n.p==5&&Math.abs(n.s-b)<.1))dt.notes.push({...ref,id:uid(),p:5,s:b,l:.25});c.fill++}}}
- o.key=key;o.scale=scale;return{song:o,c}}
+ c.parts=back?addBacking(o,key,scale):0;c.base=(o.tracks.find(t=>t.id==base)||baseTrack(o.tracks))?.id;c.varied=vary?addVariety(o,key,scale,c.base):0;o.key=key;o.scale=scale;return{song:o,c}}
 // groups that are hums: already in My hums, or recorded and not saved yet
 async function savePolished(before){const seen=new Set(),todo=[];
  for(const t of S.tracks)for(const n of t.notes){if(!n.g||seen.has(n.g))continue;seen.add(n.g);const all=t.notes.filter(q=>q.g==n.g),name=n.gn||'',base=name.replace(/ \(polished\)$/,''),old=findHum(base),take=await local('takes/'+n.g);
@@ -820,19 +852,25 @@ async function savePolished(before){const seen=new Set(),todo=[];
   if(h.old){saved.add(h.base);const name=h.base.slice(0,19)+' (polished)',rec=h.take||(HM[h.old].norec?null:await getWav('hums',h.old).catch(()=>null));
    await keepHum(h.t.inst,notes,per,rec,v=>nameGroup(h.g,v),{name,old:findHum(name)})}
   else if(confirm('"'+(h.all[0].gn||'Hum')+'" is not saved yet. Save it to My hums?'))await keepHum(h.t.inst,notes,per,h.take,v=>nameGroup(h.g,v))}}
-function polishUI(strength=.6,harm=true,fills=true){if(!S.tracks.some(t=>t.notes.length))return alert('Add some notes first.');stop();
- const orig=S,{song,c}=polishSong(strength,harm,fills),m=document.createElement('div');m.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:8000;max-width:420px;margin:auto';
- const shield=document.createElement('div');shield.style.cssText='position:fixed;inset:0;z-index:7999;background:#0008';
- m.innerHTML=`<div class="cd"><h3>✨ Polish preview</h3><div>Key: ${NM[song.key]} ${song.scale=='maj'?'major':'minor'}<br>${c.pitch} off-key notes, ${c.clash} clashes, ${c.time} timing fixes, ${c.fill} drum transitions, volumes balanced</div>
- <label class="r"><input type="checkbox" id="ph" ${harm?'checked':''}> Tighter harmony between melodies</label><label class="r"><input type="checkbox" id="pf" ${fills?'checked':''}> Drum transitions</label>
+function polishUI(strength=.6,harm=true,fills=true,back=true,vary=true,base){if(!S.tracks.some(t=>t.notes.length))return alert('Add some notes first.');stop();
+ const orig=S,{song,c}=polishSong(strength,harm,fills,back,vary,base),m=document.createElement('div');m.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:8000;max-width:420px;margin:auto';
+ const old=new Map(orig.tracks.flatMap(t=>t.notes.map(n=>[n.id,n]))),diff=song.tracks.flatMap(t=>t.notes.filter(n=>{const w=old.get(n.id);return!w||w.p!=n.p||w.s!=n.s}).map(n=>({n,t,w:old.get(n.id)})));
+ const list=diff.filter(d=>d.w&&d.w.p!=d.n.p).map(d=>`${I[d.t.inst].n}, beat ${+(d.n.s+1).toFixed(2)}: ${nm(d.w.p)} → ${nm(d.n.p)}`);
+ const show=polished=>{S=polished?song:orig;render();if(polished)for(const d of diff)document.querySelectorAll(`.n[data-id="${d.n.id}"]`).forEach(x=>x.classList.add('pick'))};
+ const shield=document.createElement('div');shield.style.cssText='position:fixed;inset:0;z-index:7999;background:#0003';
+ m.innerHTML=`<div class="cd" style="max-height:75vh;overflow:auto"><h3>✨ Polish preview</h3><div>Key: ${NM[song.key]} ${song.scale=='maj'?'major':'minor'}<br>${c.pitch} off-key notes, ${c.clash} clashes, ${c.time} timing fixes, ${c.fill} drum transitions, volumes balanced${c.parts?', '+c.parts+' backing track'+(c.parts>1?'s':'')+' added':''}${c.varied?', variety on '+c.varied+' track'+(c.varied>1?'s':''):vary?'. Variety starts after bar 4, so this song may be too short or have nothing to vary':''}</div>
+ <label class="ck"><input type="checkbox" id="pkh" ${harm?'checked':''}> Tighter harmony between melodies</label><label class="ck"><input type="checkbox" id="pkf" ${fills?'checked':''}> Drum transitions</label><label class="ck"><input type="checkbox" id="pkb" ${back?'checked':''}> Add chords and bass</label><label class="ck"><input type="checkbox" id="pkv" ${vary?'checked':''}> Add variety to repeats</label>
+ <label class="r">Keep unchanged by variety <select id="pkt">${song.tracks.map((t,i)=>t.backing||!t.notes.length?'':`<option value="${t.id}" ${t.id==c.base?'selected':''}>Track ${i+1} ${I[t.inst].n}</option>`).join('')}</select></label>
+ <div style="max-height:72px;overflow:auto;font-size:13px;color:var(--mu)">${list.join('<br>')||(c.parts?'Your notes are unchanged. Chords and bass are new.':'No pitches changed.')}</div>
  <label class="r">Strength <select id="ps"><option value="0.6">Gentle</option><option value="1">Strong timing</option></select></label>
  <div class="r"><button data-v="a">▶ Original</button><button data-v="b">▶ Polished</button><button data-v="stop">⏹</button></div><div class="r"><button data-v="no">Cancel</button><button data-v="ok" class="on">Apply</button></div></div>`;
+ if(!$('#ckcss'))document.head.insertAdjacentHTML('beforeend','<style id="ckcss">.ck{display:flex;align-items:center;gap:10px;min-height:32px}.ck input{width:22px;height:22px;flex:none;margin:0;padding:0}</style>');
  document.body.append(shield,m);m.querySelector('#ps').value=String(strength);
- const close=()=>{stop();S=orig;m.remove();shield.remove()};
- const redo=()=>{const a=+m.querySelector('#ps').value,h=m.querySelector('#ph').checked,f=m.querySelector('#pf').checked;close();polishUI(a,h,f)};
- m.querySelectorAll('#ps,#ph,#pf').forEach(x=>x.onchange=redo);
+ const close=()=>{stop();show(false);m.remove();shield.remove()};
+ const redo=()=>{const a=+m.querySelector('#ps').value,h=m.querySelector('#pkh').checked,f=m.querySelector('#pkf').checked,k=m.querySelector('#pkb').checked,v=m.querySelector('#pkv').checked,b=m.querySelector('#pkt').value;close();polishUI(a,h,f,k,v,b)};
+ m.querySelectorAll('#ps,#pkh,#pkf,#pkb,#pkv,#pkt').forEach(x=>x.onchange=redo);
  m.onclick=async e=>{const v=e.target.dataset.v;if(!v)return;
-  if(v=='a'||v=='b'){stop();S=v=='a'?orig:song;pos=0;play()}
+  if(v=='a'||v=='b'){stop();show(v=='b');pos=diff.length?Math.max(0,Math.floor(Math.min(...diff.map(d=>d.n.s))/4)*4):0;ed.scrollLeft=Math.max(0,pos*ppb-40);play();m.querySelectorAll('[data-v=a],[data-v=b]').forEach(x=>x.classList.toggle('on',x.dataset.v==v))}
   else if(v=='stop')stop();
   else if(v=='no')close();
   else{close();S=song;SEL.clear();save();sync();render();await savePolished(orig)}}}
