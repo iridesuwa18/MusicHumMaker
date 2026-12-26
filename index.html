@@ -85,7 +85,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 <section id="s-record" hidden><h3>Record</h3><button id="rec">🎤 Hum</button><button id="tch">🥁 Teach drums</button><button id="myi">🎙 My instruments</button><button id="myh">🎤 My hums</button><label class="w">Hum length<select id="rl"><option value="0">Free</option><option value="4">1 bar</option><option value="8">2 bars</option><option value="16">4 bars</option></select></label><label class="c w"><input type="checkbox" id="sn">Snap hum to key</label></section>
 <section id="s-song" hidden><h3>Song</h3><label>Key<select id="key"></select></label><label>Scale<select id="sc"><option value="maj">Major (happy)</option><option value="min">Minor (moody)</option><option value="pen">Pentatonic</option><option value="all">All notes</option></select></label><label>BPM<input id="bpm" type="number" min="50" max="220"></label><label>Grid<select id="gr"><option value="1">1/4</option><option value="0.5">1/8</option><option value="0.25">1/16</option></select></label><button id="lp">🔁 Loop</button><button id="ff">⏭ Go to end</button><label class="w">New track<select id="ai"></select></label><button id="add" class="w">＋ Add track</button><button id="dls">🥁 Drum loops</button><button id="mix">🎚 Volume</button></section>
 <section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
-<section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="tls">☁️ Save timeline</button><button id="tll">📂 My timelines</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
+<section id="s-file" hidden><h3>File</h3><label>Fade in <select id="fin"><option value="0">Off</option><option value="1">1 sec</option><option value="2" selected>2 sec</option><option value="3">3 sec</option><option value="5">5 sec</option><option value="8">8 sec</option></select></label><label>Fade out <select id="fout"><option value="0">Off</option><option value="1">1 sec</option><option value="2" selected>2 sec</option><option value="3">3 sec</option><option value="5">5 sec</option><option value="8">8 sec</option></select></label><button id="pol" class="w">✨ Polish my song</button><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="tls">☁️ Save timeline</button><button id="tll">📂 My timelines</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
 <div id="selbar" hidden><b id="sc0"></b><div class="row1"><button data-tab="smv">↔️<small>Move</small></button><button data-tab="slp">🔁<small>Loop</small></button><button id="sa">☑️<small>All</small></button><button id="shm" hidden>💾<small>Save</small></button><button data-x="del">🗑️<small>Delete</small></button><button data-x="none">✅<small>Done</small></button></div><div id="smv" class="pn" hidden><button data-x="left">◀ Earlier</button><button data-x="right">Later ▶</button><label class="w">Step size <select id="mst"><option value="1">1 beat</option><option value="0.5">1/2 beat</option><option value="0.25" selected>1/4 beat</option><option value="0.125">1/8 beat</option><option value="0.0625">1/16 beat</option><option value="0.01">Free (fine)</option></select></label><label class="w">Line up with <select id="al"></select></label><button data-x="as">Match first note</button><button data-x="ae">Right after</button></div><div id="slp" class="pn" hidden><label>Extra loops <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric"></label><label>Gap (beats) <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal"></label><button data-x="loop" class="w">🔁 Add loops</button><div id="gp" class="w"><label>Change gap (beats) <input id="eg" type="number" step="0.25" inputmode="text"></label><button data-x="gap">Apply</button></div></div></div>
 <div id="rul"></div><div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
@@ -661,7 +661,7 @@ const closeMenu=()=>sh.hidden=true;
 const openSheet=n=>{sh.hidden=false;sh.querySelectorAll('section').forEach(x=>x.hidden=x.id!='s-'+n)};
 const setMode=m=>{mode=m;if(m!='sel')prevMode=m;$('#mi').textContent=ICON[m];sh.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m==m));ed.dataset.m=m;if(m!='sel')SEL.clear();closeMenu();if(curTot){render();selUI()}};
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)openSheet(b.dataset.s)});
-sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','myi','myh','dls','tls','tll','mix','add','smp','clr','xp','ff'].includes(b.id))closeMenu()};
+sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','myi','myh','dls','tls','tll','mix','add','smp','clr','xp','ff','pol'].includes(b.id))closeMenu()};
 ['touchstart','touchmove','wheel'].forEach(v=>ed.addEventListener(v,()=>ut=Date.now(),{passive:true}));
 let exporting=false;
 async function exportWav(){if(exporting)return;const end=endB();if(!S.tracks.some(t=>!t.mute&&t.notes.length))return st('Nothing to export: add or unmute some notes first');
@@ -674,13 +674,16 @@ async function exportWav(){if(exporting)return;const end=endB();if(!S.tracks.som
  if(off.suspend){add(0,beat(W));for(let i=1;i*W<dur;i++)off.suspend(i*W).then(()=>{if(cancelled)return;add(beat(i*W),beat((i+1)*W));job.set(.1+.8*i*W/dur,at(i*W));off.resume()}).catch(e=>job.fail(e.message))}else add(0,end+1);
  const a=await Promise.race([off.startRendering(),new Promise(r=>quit=()=>r(null))]);if(cancelled)return;const n=a.length,v=new DataView(new ArrayBuffer(44+n*4)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0))),u=(o,x)=>v.setUint32(o,x,true),h=(o,x)=>v.setUint16(o,x,true);
  w(0,'RIFF');u(4,36+n*4);w(8,'WAVEfmt ');u(16,16);h(20,1);h(22,2);u(24,sr);u(28,sr*4);h(32,4);h(34,16);w(36,'data');u(40,n*4);
- const L=a.getChannelData(0),Rt=a.getChannelData(1);for(let i=0;i<n;i++){if(i%131072==0){job.set(.9+.1*i/n,'Writing file…');await paint();if(cancelled)return}v.setInt16(44+i*4,clamp(L[i],-1,1)*32767,true);v.setInt16(46+i*4,clamp(Rt[i],-1,1)*32767,true)}
+ const L=a.getChannelData(0),Rt=a.getChannelData(1);let last=n-1;while(last>0&&Math.abs(L[last])<.003&&Math.abs(Rt[last])<.003)last--; // fade out ends where the sound does
+ const rate=a.sampleRate,fi=Math.min(+$('#fin').value*rate,last/2),fo=Math.min(+$('#fout').value*rate,last/2),fade=i=>(fi?Math.min(1,i/fi):1)*(fo?clamp((last-i)/fo,0,1):1);
+ for(let i=0;i<n;i++){const f=fade(i);if(i%131072==0){job.set(.9+.1*i/n,'Writing file…');await paint();if(cancelled)return}v.setInt16(44+i*4,clamp(L[i],-1,1)*f*32767,true);v.setInt16(46+i*4,clamp(Rt[i],-1,1)*f*32767,true)}
  const file=new File([v],'hum2song.wav',{type:'audio/wav'}),url=URL.createObjectURL(file),m=$('#rcm');job.done('Ready to download ✓');m.hidden=false;
  m.innerHTML=`<div class="cd"><h3>Your song is ready</h3><audio controls src="${url}" style="width:100%"></audio><div class="r"><button id="stp">⏹ Stop</button><button id="dl" class="on">Download</button><button id="shr">Share</button><button id="xx">Close</button></div></div>`;
  $('#dl').onclick=()=>{const x=document.createElement('a');x.href=url;x.download=file.name;document.body.append(x);x.click();x.remove();Prog('Download').done('Sent to your browser ✓')};
  $('#shr').hidden=!navigator.canShare?.({files:[file]});$('#shr').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
  const au=m.querySelector('audio');$('#stp').onclick=()=>{au.pause();au.currentTime=0};
  $('#xx').onclick=()=>{au.pause();au.removeAttribute('src');au.load();m.innerHTML='';m.hidden=true;URL.revokeObjectURL(url)}}catch(e){job.fail(e.message)}finally{if(!cancelled)exporting=false}}
+for(const id of['fin','fout']){const e=$('#'+id);try{e.value=localStorage.getItem('h2s-'+id)??'2'}catch{}e.onchange=()=>{try{localStorage.setItem('h2s-'+id,e.value)}catch{}}}
 $('#xp').onclick=exportWav;
 /* ---------- DRUM LOOPS ---------- */
 // name, then 16 steps each for kick, snare, hat, open hat, tom, crash, splash
@@ -753,9 +756,9 @@ function previewHum(name,notes,audio,sr,replacing){return new Promise(res=>{cons
  <div style="display:flex;gap:8px"><button data-v="play">▶ Play</button><button data-v="no" style="margin-left:auto">Cancel</button><button data-v="yes" class="on">${replacing?'Replace':'Save'}</button></div></div>`;
  el.onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(v=='play')return playBuf(audio,sr);stopPreview();el.remove();res(v=='yes')};document.body.append(el)})}
 let keeping=false;
-async function keepHum(inst,notes,period,rec,onSave){if(keeping||!notes.length)return;const a=askName();if(!a)return;keeping=true;let job;
+async function keepHum(inst,notes,period,rec,onSave,auto){if(keeping||!notes.length)return;const a=auto||askName();if(!a)return;keeping=true;let job;
  try{ac();stop();stopPreview();const sr=ctx.sampleRate,audio=await renderNotes(inst,notes);
-  if(!await previewHum(a.name,notes,audio,sr,a.old))return;
+  if(!auto&&!await previewHum(a.name,notes,audio,sr,a.old))return;
   onSave?.(a.name);
   job=Prog('Saving hum');job.set(.1,'Saving on this phone…');await paint();
   const id=a.old||'h_'+uid(),had=a.old&&!HM[id].norec,fin=half(audio,sr),meta={name:a.name,inst,bpm:S.bpm,notes,period,norec:!rec},online=GH.repo&&GH.token;
@@ -779,6 +782,61 @@ async function saveFromTimeline(){const g=pickedGroups()[0],t=S.tracks.find(t=>t
  const all=t.notes.filter(n=>n.g==g),ns=firstLoop(all),at=Math.min(...ns.map(n=>n.s));
  return keepHum(t.inst,ns.map(n=>({p:n.p,s:n.s-at,l:n.l,r:0})),unitOf(all)-(all[0].gap||0),await local('takes/'+g),name=>nameGroup(g,name))}
 $('#shm').onclick=saveFromTimeline;
+/* ---------- POLISH: music-theory clean-up, no AI ---------- */
+function findKey(){const w=Array(12).fill(0);for(const t of S.tracks)if(t.inst!='drums')for(const n of t.notes)w[n.p%12]+=n.l;
+ const P={maj:[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],min:[6.33,2.68,3.52,5.38,2.6,3.53,2.54,4.75,3.98,2.69,3.34,3.17]};let best={v:-1e9,key:0,scale:'maj'};
+ const av=a=>a.reduce((x,y)=>x+y)/12,ma=av(w);for(const scale in P){const m=av(P[scale]);for(let key=0;key<12;key++){let xy=0,yy=0;for(let i=0;i<12;i++){const y=P[scale][i]-m;xy+=(w[(i+key)%12]-ma)*y;yy+=y*y}const v=xy/Math.sqrt(yy);if(v>best.v)best={v,key,scale}}}return best}
+const roleOf=t=>t.inst=='drums'?'drums':t.notes.reduce((a,n)=>a+n.p,0)/t.notes.length<48?'bass':t.notes.some(n=>t.notes.some(q=>q!=n&&Math.abs(q.s-n.s)<.1))?'chords':'melody';
+function polishSong(strength,harm=true,fills=true){const o=JSON.parse(JSON.stringify(S)),{key,scale}=findKey(),inKey=p=>SC[scale].includes((p-key+120)%12),done=[],c={pitch:0,time:0,clash:0,fill:0};
+ const tracks=o.tracks.filter(t=>t.notes.length).map(t=>({t,role:roleOf(t)})),order={drums:0,bass:1,chords:2,melody:3};let lead=true;
+ for(const{t,role}of tracks.sort((a,b)=>order[a.role]-order[b.role])){
+  t.vol={drums:.65,bass:.85,chords:.6,melody:lead?1:.75}[role];if(role=='melody')lead=false;
+  for(const n of t.notes){const s0=n.s,s1=n.s+(Math.round(n.s*4)/4-n.s)*strength;if(Math.abs(s1-s0)>.01){n.s=Math.round(s1*1000)/1000;c.time++}
+   if(t.inst=='drums')continue;
+   if(!inKey(n.p)){n.p+=inKey(n.p-1)?-1:1;c.pitch++}
+   const beat=Math.abs(n.s-Math.round(n.s))<.05;if(n.l<.5&&!(harm&&beat))continue;
+   const near=done.filter(q=>Math.min(q.s+q.l,n.s+n.l)-Math.max(q.s,n.s)>=.25),bad=p=>near.some(q=>(harm&&beat?[1,2,6,10,11]:[1,6,11]).includes(Math.abs(p-q.p)%12));
+   if(bad(n.p)){const p=[-1,1,-2,2,-3,3].map(d=>n.p+d).find(p=>inKey(p)&&!bad(p));if(p!==undefined){n.p=p;c.clash++}}}
+  if(t.inst!='drums')done.push(...t.notes)}
+ if(fills){const dt=o.tracks.find(t=>t.inst=='drums'&&t.notes.length);if(dt){
+  // a new section: where a recording or drum set first starts, and every 8 bars
+  const end=Math.max(...o.tracks.flatMap(t=>t.notes.map(n=>n.s+n.l))),starts={},at=new Set();
+  for(const t of o.tracks)for(const n of t.notes)if(n.g)starts[n.g]=Math.min(starts[n.g]??1e9,n.s);
+  Object.values(starts).forEach(x=>at.add(Math.round(x/4)*4));for(let b=32;b<end;b+=32)at.add(b);
+  for(const b of at){if(b<4||b>=end)continue;const ref=dt.notes.find(n=>n.s>=b-4&&n.s<b);if(!ref)continue;
+   dt.notes=dt.notes.filter(n=>n.s<b-1||n.s>=b||n.p==0);
+   [[1,-1],[1,-.75],[4,-.5],[4,-.25]].forEach(([p,d])=>dt.notes.push({...ref,id:uid(),p,s:b+d,l:.25}));
+   if(!dt.notes.some(n=>n.p==5&&Math.abs(n.s-b)<.1))dt.notes.push({...ref,id:uid(),p:5,s:b,l:.25});c.fill++}}}
+ o.key=key;o.scale=scale;return{song:o,c}}
+// groups that are hums: already in My hums, or recorded and not saved yet
+async function savePolished(before){const seen=new Set(),todo=[];
+ for(const t of S.tracks)for(const n of t.notes){if(!n.g||seen.has(n.g))continue;seen.add(n.g);const all=t.notes.filter(q=>q.g==n.g),name=n.gn||'',base=name.replace(/ \(polished\)$/,''),old=findHum(base),take=await local('takes/'+n.g);
+  if(!old&&!take&&!/^Hum\b/.test(name))continue;
+  const was=before.tracks.flatMap(x=>x.notes).filter(q=>q.g==n.g),changed=all.some(q=>{const w=was.find(w=>w.id==q.id);return!w||w.p!=q.p||w.s!=q.s});
+  todo.push({g:n.g,t,all,base,old,take,changed})}
+ const saved=new Set();
+ for(const h of todo){if(h.old&&(!h.changed||saved.has(h.base)))continue;
+  const ns=firstLoop(h.all),at=Math.min(...ns.map(q=>q.s)),notes=ns.map(q=>({p:q.p,s:q.s-at,l:q.l,r:0})),per=unitOf(h.all)-(h.all[0].gap||0);
+  if(h.old){saved.add(h.base);const name=h.base.slice(0,19)+' (polished)',rec=h.take||(HM[h.old].norec?null:await getWav('hums',h.old).catch(()=>null));
+   await keepHum(h.t.inst,notes,per,rec,v=>nameGroup(h.g,v),{name,old:findHum(name)})}
+  else if(confirm('"'+(h.all[0].gn||'Hum')+'" is not saved yet. Save it to My hums?'))await keepHum(h.t.inst,notes,per,h.take,v=>nameGroup(h.g,v))}}
+function polishUI(strength=.6,harm=true,fills=true){if(!S.tracks.some(t=>t.notes.length))return alert('Add some notes first.');stop();
+ const orig=S,{song,c}=polishSong(strength,harm,fills),m=document.createElement('div');m.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:8000;max-width:420px;margin:auto';
+ const shield=document.createElement('div');shield.style.cssText='position:fixed;inset:0;z-index:7999;background:#0008';
+ m.innerHTML=`<div class="cd"><h3>✨ Polish preview</h3><div>Key: ${NM[song.key]} ${song.scale=='maj'?'major':'minor'}<br>${c.pitch} off-key notes, ${c.clash} clashes, ${c.time} timing fixes, ${c.fill} drum transitions, volumes balanced</div>
+ <label class="r"><input type="checkbox" id="ph" ${harm?'checked':''}> Tighter harmony between melodies</label><label class="r"><input type="checkbox" id="pf" ${fills?'checked':''}> Drum transitions</label>
+ <label class="r">Strength <select id="ps"><option value="0.6">Gentle</option><option value="1">Strong timing</option></select></label>
+ <div class="r"><button data-v="a">▶ Original</button><button data-v="b">▶ Polished</button><button data-v="stop">⏹</button></div><div class="r"><button data-v="no">Cancel</button><button data-v="ok" class="on">Apply</button></div></div>`;
+ document.body.append(shield,m);m.querySelector('#ps').value=String(strength);
+ const close=()=>{stop();S=orig;m.remove();shield.remove()};
+ const redo=()=>{const a=+m.querySelector('#ps').value,h=m.querySelector('#ph').checked,f=m.querySelector('#pf').checked;close();polishUI(a,h,f)};
+ m.querySelectorAll('#ps,#ph,#pf').forEach(x=>x.onchange=redo);
+ m.onclick=async e=>{const v=e.target.dataset.v;if(!v)return;
+  if(v=='a'||v=='b'){stop();S=v=='a'?orig:song;pos=0;play()}
+  else if(v=='stop')stop();
+  else if(v=='no')close();
+  else{close();S=song;SEL.clear();save();sync();render();await savePolished(orig)}}}
+$('#pol').onclick=()=>polishUI();
 async function hmLoad(){if(!GH.repo)return;try{const list=await ghGet('hums');if(!list&&!await ghGet(''))return;const ids=(list||[]).filter(f=>f.name.endsWith('.json')).map(f=>f.name.slice(0,-5));
  for(const id of ids){const f=await ghGet(`hums/${id}.json`);HM[id]={...JSON.parse(new TextDecoder().decode(unb64(f.content))),gh:true}}
  for(const id in HM)if(HM[id].gh&&!ids.includes(id))delete HM[id];saveHM()}catch(e){ghSay('Could not load hums: '+e.message)}}
