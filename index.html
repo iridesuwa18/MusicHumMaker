@@ -231,10 +231,17 @@ function setLoops(t,g,k){const ns=t.notes.filter(n=>n.g==g),u=unitOf(ns),cs=[...
  t.notes=t.notes.filter(n=>n.g!=g||!drop.has(n.c||0));let c=cs[cs.length-1];
  for(let i=cs.length;i<k;i++){c++;for(const n of base)t.notes.push({...n,id:uid(),c,s:n.s+(c-cs[0])*u})}
  SEL.clear();save();render();selUI()}
-function loopCountUI(t){const m=$('#rcm'),list=groupsOf(t),at=b=>fmt(b/bps());m.hidden=false;
+const barA=ns=>Math.floor(Math.min(...ns.map(n=>n.s))/4+1e-6)*4,barZ=ns=>ns.length?Math.ceil((Math.max(...ns.map(n=>n.s))+.01)/4)*4:0;
+const inOrder=t=>groupsOf(t).sort((x,y)=>barA(x[1])-barA(y[1]));
+// removes one set; on drum tracks the later sets move up to fill the space
+function removeSet(t,g){const ns=t.notes.filter(n=>n.g==g);if(!ns.length)return;const a=barA(ns),z=barZ(ns);t.notes=t.notes.filter(n=>n.g!=g);
+ if(t.inst=='drums'&&!t.notes.some(n=>n.s>=a&&n.s<z))for(const n of t.notes)if(n.s>=z)n.s-=z-a;SEL.clear();save();render()}
+function loopCountUI(t){const m=$('#rcm'),list=inOrder(t),at=b=>fmt(b/bps());m.hidden=false;
  const others=g=>Math.max(0,...S.tracks.flatMap(x=>x.notes.filter(n=>n.g!=g).map(n=>n.s+n.l)));
- m.innerHTML=`<div class="cd"><h3>🔁 Loops on this track</h3>${list.map(([g,ns],i)=>{const a=Math.min(...ns.map(n=>n.s)),z=a+unitOf(ns)*countOf(ns),o=others(g);return`<div class="r"><span style="flex:1 0 100%"><b>${esc(ns[0].gn||'Group')}</b>: ${countOf(ns)} loops of ${at(unitOf(ns))}<br>${at(a)} → ${at(z)}${o?' · rest of song ends '+at(o):''}</span><input type="number" min="1" max="64" inputmode="numeric" data-k="${i}" value="${countOf(ns)}" style="width:70px"><button data-set="${i}">Set loops</button><button data-fit="${i}" ${o>a?'':'disabled'}>Fit to song</button></div>`}).join('')||'<div>No grouped loops here. Notes added before grouping can be removed with Tool → Select.</div>'}<button id="kq">Done</button></div>`;
- const go=(i,k)=>{setLoops(t,list[i][0],clamp(Math.round(k)||1,1,64));loopCountUI(t)};
+ m.innerHTML=`<div class="cd"><h3>🔁 Loops on this track</h3>${list.map(([g,ns],i)=>{const a=Math.min(...ns.map(n=>n.s)),z=a+unitOf(ns)*countOf(ns),o=others(g);return`<div class="r"><span style="flex:1 0 100%"><b>${esc(ns[0].gn||'Group')}</b>: ${countOf(ns)} loops of ${at(unitOf(ns))}<br>${at(a)} → ${at(z)}${o?' · rest of song ends '+at(o):''}</span><input type="number" min="1" max="64" inputmode="numeric" data-k="${i}" value="${countOf(ns)}" style="width:70px"><button data-set="${i}">Set loops</button><button data-fit="${i}" ${o>a?'':'disabled'}>Fit to song</button><button data-rm="${i}">🗑 Remove</button></div>`}).join('')||'<div>No grouped loops here. Notes added before grouping can be removed with Tool → Select.</div>'}<button id="kq">Done</button></div>`;
+ m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{removeSet(t,list[b.dataset.rm][0]);loopCountUI(t)});
+ const go=(i,k)=>{const g=list[i][0],old=t.notes.filter(n=>n.g==g),z=barZ(old),later=t.inst=='drums'?t.notes.filter(n=>n.g!=g&&n.s>=z):[];setLoops(t,g,clamp(Math.round(k)||1,1,64));
+  const d=barZ(t.notes.filter(n=>n.g==g))-z;if(d&&later.length){for(const n of later)n.s+=d;save();render()}loopCountUI(t)};
  m.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>go(b.dataset.set,+m.querySelector(`[data-k="${b.dataset.set}"]`).value));
  m.querySelectorAll('[data-fit]').forEach(b=>b.onclick=()=>{const[g,ns]=list[b.dataset.fit],a=Math.min(...ns.map(n=>n.s));go(b.dataset.fit,Math.floor((others(g)-a)/unitOf(ns)+.01)||1)});
  $('#kq').onclick=()=>m.hidden=true}
@@ -687,15 +694,18 @@ Outro:[
 ['Crash ending','x...x...x.......','....x...........',,,'......x.x.......','........x.......'],
 ['Final hit','x...............',,,,,'x...............','x...............']]};
 const hitsOf=p=>p.slice(1).flatMap((row,d)=>[...(row||'')].flatMap((c,i)=>c=='x'?[{p:d,s:i/4,l:.25}]:[]));
+const drumTrack=()=>cur().inst=='drums'?cur():S.tracks.find(x=>x.inst=='drums');
+function drumList(){const t=drumTrack(),l=t?inOrder(t):[];return l.length?'<b>Your drums, in order</b>'+l.map(([g,ns],i)=>`<div class="r"><span style="flex:1">${i+1}. ${esc(ns[0].gn||'Group')} · ${(barZ(ns)-barA(ns))/4} bars</span><button style="flex:none" data-x="${g}">🗑 Remove</button></div>`).join(''):''}
 function loopsUI(msg){const m=$('#rcm'),all=Object.values(LOOPS).flat();m.hidden=false;
- m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🥁 Drum loops</h3><div style="color:var(--mu)">${msg||'Each loop is 1 bar. Add places it at the playhead, then moves the playhead to the end.'}</div>
- <label class="r">Repeat (bars) <input id="lr" type="number" min="1" max="64" value="${loopsUI.n||4}" style="width:80px"></label><label><input type="checkbox" id="lx" checked> Replace drums already there</label>
+ m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🥁 Drum loops</h3><div style="color:var(--mu)">${msg||'Each loop is 1 bar. Add puts it after your last drum beat.'}</div>
+ <label class="r">Repeat (bars) <input id="lr" type="number" min="1" max="64" value="${loopsUI.n||4}" style="width:80px"></label>${drumList()}
  ${Object.entries(LOOPS).map(([g,l])=>`<b>${g}</b>`+l.map(p=>`<div class="r"><span style="flex:1">${p[0]}</span><button style="flex:none" data-h="${all.indexOf(p)}">▶</button><button style="flex:none" data-a="${all.indexOf(p)}">＋ Add</button></div>`).join('')).join('')}<button id="lq">Done</button></div>`;
+ m.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{stop();const top=m.firstChild.scrollTop;removeSet(drumTrack(),b.dataset.x);loopsUI();m.firstChild.scrollTop=top});
  $('#lq').onclick=()=>{silence();m.hidden=true};
  m.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{ac();stop();stopPreview();const t=ctx.currentTime+.1;for(let r=0;r<2;r++)for(const h of hitsOf(all[b.dataset.h]))note('drums',h.p,t+(r*4+h.s)/bps(),.25,.9)});
- m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const p=all[b.dataset.a],n=loopsUI.n=clamp(Math.round(+$('#lr').value)||1,1,64),at=Math.floor(pos/4+1e-6)*4;stop();
-  let t=cur().inst=='drums'?cur():S.tracks.find(x=>x.inst=='drums');if(!t){t={id:uid(),inst:'drums',oct:0,mute:false,notes:[]};S.tracks.push(t)}
-  if($('#lx').checked)t.notes=t.notes.filter(q=>q.s<at||q.s>=at+n*4);
+ m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const p=all[b.dataset.a],n=loopsUI.n=clamp(Math.round(+$('#lr').value)||1,1,64);stop();
+  let t=drumTrack();if(!t){t={id:uid(),inst:'drums',oct:0,mute:false,notes:[]};S.tracks.push(t)}
+  const at=barZ(t.notes);
   const g=uid();for(let r=0;r<n;r++)for(const h of hitsOf(p))if(!t.notes.some(q=>q.p==h.p&&q.s==at+r*4+h.s))t.notes.push({...h,id:uid(),s:at+r*4+h.s,g,gn:p[0],c:r,per:4});
   S.sel=t.id;pos=at+n*4;save();render();const top=m.firstChild.scrollTop;loopsUI('Added '+p[0]+' at bar '+(at/4+1)+' for '+n+' bars.');m.firstChild.scrollTop=top})}
 $('#dls').onclick=()=>loopsUI();
