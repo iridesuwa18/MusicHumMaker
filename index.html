@@ -72,9 +72,12 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 .n.ed{outline:2px solid #fff;z-index:2}.n.ed:not(.d):after{content:"⇔";position:absolute;left:100%;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:6px;background:#fff;color:#000;font:14px/24px system-ui;text-align:center}
 .lane .gr{position:absolute;top:0;height:100%;pointer-events:none;border-left:2px solid #fffa;background:#ffffff14}.lane .gr.odd{background:#ffffff05;border-left-style:dashed}
 .lane .gr span{position:sticky;top:0;display:inline-block;max-width:100%;overflow:hidden;white-space:nowrap;font-size:10px;line-height:14px;padding:0 4px;background:#000c;color:#fff;pointer-events:auto;z-index:4}
+#hist{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:8px}#hist button{width:48px;height:48px;font-size:22px;box-shadow:0 4px 14px #000a}
+#ed{padding-bottom:70px}
 </style></head><body>
 <div id="bar"><button id="pl">▶</button><button id="rw" aria-label="Back to start">⏮</button><span id="tm"></span>
 <button data-s="tool"><span id="mi">✏️</span><small>Tool</small></button><button data-s="record">🎤<small>Record</small></button><button data-s="song">🎼<small>Song</small></button><button data-s="view">🔍<small>View</small></button><button data-s="file">💾<small>File</small></button></div><div id="st"></div>
+<div id="hist"><button id="un" aria-label="Undo" title="Undo">↶</button><button id="re2" aria-label="Redo" title="Redo">↷</button></div>
 <div id="sh" hidden>
 <section id="s-tool" hidden><h3>Tool</h3><button data-m="place">✏️ Place</button><button data-m="del">🧽 Delete</button><button data-m="move">✋ Move notes</button><button data-m="sel">⬚ Select</button><button data-m="nav" class="w">↔️ Scroll only</button></section>
 <section id="s-record" hidden><h3>Record</h3><button id="rec">🎤 Hum</button><button id="tch">🥁 Teach drums</button><button id="myi">🎙 My instruments</button><button id="myh">🎤 My hums</button><label class="w">Hum length<select id="rl"><option value="0">Free</option><option value="4">1 bar</option><option value="8">2 bars</option><option value="16">4 bars</option></select></label><label class="c w"><input type="checkbox" id="sn">Snap hum to key</label></section>
@@ -102,7 +105,10 @@ function demo(){const T=(inst,notes)=>({id:uid(),inst,oct:0,mute:false,notes:not
 try{S=JSON.parse(localStorage.getItem('h2s'))}catch{}
 if(!S||!S.tracks||!S.tracks.length)S=demo();
 let ED=null;
-const save=()=>{if(ED)return;try{localStorage.setItem('h2s',JSON.stringify(S))}catch{}};
+let H=[JSON.stringify(S)],hi=0,ht=0,HK=null;
+function commit(){clearTimeout(ht);ht=0;const v=JSON.stringify(S);if(v!=H[hi]){H.splice(hi+1,99,v);if(H.length>80)H.shift();hi=H.length-1}histUI()}
+function histUI(){const u=document.getElementById('un'),r=document.getElementById('re2');if(u){u.disabled=!hi&&!ht;r.disabled=hi>=H.length-1}}
+const save=()=>{clearTimeout(ht);ht=setTimeout(commit,300);histUI();if(ED)return;try{localStorage.setItem('h2s',JSON.stringify(S))}catch{}};
 const cur=()=>S.tracks.find(t=>t.id==S.sel)||S.tracks[0];
 const inKey=m=>SC[S.scale].includes(((m-S.key)%12+12)%12);
 const rows=t=>{if(t.inst=='drums')return DO;const r=[],[lo,hi]=RNG[t.inst],ps=t.notes.map(n=>n.p);for(let m=Math.max(hi,...ps);m>=Math.min(lo,...ps);m--)if(inKey(m))r.push(m);return r};
@@ -595,13 +601,13 @@ function editOpen(){const{out,L}=dn();ac();stop();silence();
  const t={id:uid(),inst:G.inst,oct:0,mute:false,notes:out.map(n=>({id:uid(),p:n.p,s:n.s,l:n.l,r:n.r}))};
  if(t.inst!='drums'&&out.length){const ps=out.map(n=>n.p).sort((a,b)=>a-b),{lo,hi}=I[t.inst];t.oct=clamp(Math.round((ps[ps.length>>1]-(lo+hi)/2)/12),-2,2)}
  ED={S,pos,ppb,x:ed.scrollLeft,y:ed.scrollTop,len:L*G.reps};
- S={...S,tracks:[t],sel:t.id};pos=0;$('#dlg').hidden=true;$('#edbar').hidden=false;document.body.classList.add('editing');
+ commit();HK=[H,hi];S={...S,tracks:[t],sel:t.id};H=[JSON.stringify(S)];hi=0;histUI();pos=0;$('#dlg').hidden=true;$('#edbar').hidden=false;document.body.classList.add('editing');
  SEL.clear();sync();render();selUI();ed.scrollLeft=0;ed.scrollTop=0}
 function editClose(keep){if(!ED)return;stop();silence();closeMenu();
  if(keep){const notes=S.tracks[0].notes.map(({p,s,l,r})=>({p,s,l,r})).sort((a,b)=>a.s-b.s);
   if(!G.edited)G.len0=G.len;
   Object.assign(G,{raw:notes,edited:1,reps:1,spd:1,oct:0,steps:0,len:Math.ceil(notes.reduce((a,n)=>Math.max(a,n.s+n.l),ED.len))})}
- const o=ED;ED=null;S=o.S;pos=o.pos;ppb=o.ppb;$('#edbar').hidden=true;document.body.classList.remove('editing');
+ const o=ED;ED=null;S=o.S;clearTimeout(ht);ht=0;[H,hi]=HK;histUI();pos=o.pos;ppb=o.ppb;$('#edbar').hidden=true;document.body.classList.remove('editing');
  SEL.clear();sync();render();selUI();ed.scrollLeft=o.x;ed.scrollTop=o.y;showDlg()}
 $('#eok').onclick=()=>editClose(true);$('#eno').onclick=()=>editClose(false);
 
@@ -720,7 +726,12 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch((
 if(innerWidth<500)document.body.classList.add('mini');HW=HWF();
 for(const id in CI){reg(id);loadBuf(id)}
 for(const t of S.tracks)if(!I[t.inst])t.inst='piano';
-refreshI();setMode('place');
+refreshI();function travel(d){if(ht)commit();const n=hi+d;if(n<0||n>=H.length)return;hi=n;S=JSON.parse(H[hi]);for(const t of S.tracks)if(!I[t.inst])t.inst='piano';
+ SEL.clear();sync();rebase();render();selUI();histUI();if(!ED)try{localStorage.setItem('h2s',H[hi])}catch{}}
+$('#un').onclick=()=>travel(-1);$('#re2').onclick=()=>travel(1);
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.target.matches('input')||!$('#dlg').hidden||!$('#rcm').hidden)return;const k=e.key.toLowerCase();if(k=='z'||k=='y'){e.preventDefault();travel(k=='y'||e.shiftKey?1:-1)}});
+setMode('place');
 render();
+histUI();
 ghLoad().then(ciLoad).then(hmLoad);
 </script></body></html>
