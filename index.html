@@ -50,7 +50,7 @@ button{cursor:pointer}button.on{background:var(--ac);color:#fff}
 .cd h3{margin:0;font-size:16px}.r{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}.cd .r button{flex:1}
 button:disabled{opacity:.4}
 #edbar[hidden]{display:none}
-body.editing :is(#rec,#rl,#tch,#myi,#myh,#dls,#mix,#ai,#add,#smp,#xp,label:has(#sn),.hd select,.hd [data-a=del],#hint){display:none}
+body.editing :is(#rec,#rl,#tch,#myi,#myh,#dls,#tls,#tll,#mix,#ai,#add,#smp,#xp,label:has(#sn),.hd select,.hd [data-a=del],#hint){display:none}
 .n.pick{outline:2px solid #fff;outline-offset:-1px;filter:brightness(1.3)}
 .box{position:absolute;border:1px dashed #fff;background:#fff2;pointer-events:none;z-index:5}
 #selbar[hidden]{display:none}
@@ -83,7 +83,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 <section id="s-record" hidden><h3>Record</h3><button id="rec">🎤 Hum</button><button id="tch">🥁 Teach drums</button><button id="myi">🎙 My instruments</button><button id="myh">🎤 My hums</button><label class="w">Hum length<select id="rl"><option value="0">Free</option><option value="4">1 bar</option><option value="8">2 bars</option><option value="16">4 bars</option></select></label><label class="c w"><input type="checkbox" id="sn">Snap hum to key</label></section>
 <section id="s-song" hidden><h3>Song</h3><label>Key<select id="key"></select></label><label>Scale<select id="sc"><option value="maj">Major (happy)</option><option value="min">Minor (moody)</option><option value="pen">Pentatonic</option><option value="all">All notes</option></select></label><label>BPM<input id="bpm" type="number" min="50" max="220"></label><label>Grid<select id="gr"><option value="1">1/4</option><option value="0.5">1/8</option><option value="0.25">1/16</option></select></label><button id="lp">🔁 Loop</button><button id="ff">⏭ Go to end</button><label class="w">New track<select id="ai"></select></label><button id="add" class="w">＋ Add track</button><button id="dls">🥁 Drum loops</button><button id="mix">🎚 Volume</button></section>
 <section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
-<section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
+<section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="tls">☁️ Save timeline</button><button id="tll">📂 My timelines</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
 <div id="selbar" class="tb" hidden><b id="sc0"></b><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><span id="gp">Loop gap <input id="eg" type="number" step="0.25" inputmode="text" style="width:64px"> beats <button data-x="gap">Apply gap</button></span><button data-x="none">✕ Cancel</button></div>
 <div id="rul"></div><div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
@@ -629,7 +629,7 @@ const closeMenu=()=>sh.hidden=true;
 const openSheet=n=>{sh.hidden=false;sh.querySelectorAll('section').forEach(x=>x.hidden=x.id!='s-'+n)};
 const setMode=m=>{mode=m;if(m!='sel')prevMode=m;$('#mi').textContent=ICON[m];sh.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m==m));ed.dataset.m=m;if(m!='sel')SEL.clear();closeMenu();if(curTot){render();selUI()}};
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)openSheet(b.dataset.s)});
-sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','myi','myh','dls','mix','add','smp','clr','xp','ff'].includes(b.id))closeMenu()};
+sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','myi','myh','dls','tls','tll','mix','add','smp','clr','xp','ff'].includes(b.id))closeMenu()};
 ['touchstart','touchmove','wheel'].forEach(v=>ed.addEventListener(v,()=>ut=Date.now(),{passive:true}));
 async function exportWav(){const end=endB();if(!S.tracks.some(t=>!t.mute&&t.notes.length))return st('Nothing to export: add or unmute some notes first');
  ac();stop();st('Making your audio file…');const sr=ctx.sampleRate,off=new OfflineAudioContext(2,Math.ceil((end/bps()+3)*sr),sr),keep=[ctx,bus,comp,cv,nb];
@@ -728,6 +728,22 @@ for(const id in CI){reg(id);loadBuf(id)}
 for(const t of S.tracks)if(!I[t.inst])t.inst='piano';
 refreshI();function travel(d){if(ht)commit();const n=hi+d;if(n<0||n>=H.length)return;hi=n;S=JSON.parse(H[hi]);for(const t of S.tracks)if(!I[t.inst])t.inst='piano';
  SEL.clear();sync();rebase();render();selUI();histUI();if(!ED)try{localStorage.setItem('h2s',H[hi])}catch{}}
+/* ---------- SAVED TIMELINES ---------- */
+const ghReady=()=>{if(GH.repo&&GH.token)return true;alert('Connect GitHub first: Record → Teach drums → GitHub folder.');return false};
+$('#tls').onclick=async()=>{if(!ghReady())return;const name=prompt('Save timeline as',S.name||'My song');if(!name)return;
+ const file=name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'song',path=`timelines/${file}.json`;
+ try{st('Saving timeline…');if(await ghGet(path,'application/vnd.github.object+json')&&!confirm('"'+file+'" already exists. Replace it?'))return st('');
+  S.name=name.trim();save();const data=new TextEncoder().encode(JSON.stringify(S));await(ghQ=ghQ.catch(()=>{}).then(()=>ghWrite(path,data)));st('Timeline saved to GitHub ✓');setTimeout(()=>st(''),4000)}
+ catch(e){st('Could not save timeline: '+e.message)}};
+async function timelinesUI(){if(!ghReady())return;const m=$('#rcm'),show=h=>{m.hidden=false;m.innerHTML=`<div class="cd"><h3>📂 My timelines</h3>${h}<button id="tq">Done</button></div>`;$('#tq').onclick=()=>m.hidden=true};
+ show('<div>Loading…</div>');
+ try{const names=((await ghGet('timelines'))||[]).filter(f=>f.name.endsWith('.json')).map(f=>f.name.slice(0,-5));if(m.hidden)return;
+  show(names.map(n=>`<div class="r"><span style="flex:1 0 100%">${esc(n)}</span><button data-o="${esc(n)}">Open</button><button data-d="${esc(n)}">🗑 Delete</button></div>`).join('')||'<div>No saved timelines yet.</div>');
+  m.querySelectorAll('[data-o]').forEach(b=>b.onclick=async()=>{try{const r=await api(`timelines/${encodeURIComponent(b.dataset.o)}.json`,{accept:'application/vnd.github.raw+json'});if(!r.ok)throw Error('GitHub error '+r.status);const v=await r.json();if(!v.tracks?.length)throw Error('not a timeline file');
+   if(!confirm('Replace what is on your timeline with "'+b.dataset.o+'"?'))return;stop();commit();await ciLoad();S=v;for(const t of S.tracks)if(!I[t.inst])t.inst='piano';pos=0;SEL.clear();sync();render();selUI();save();m.hidden=true}catch(e){alert('Could not open: '+e.message)}});
+  m.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete "'+b.dataset.d+'" from GitHub?'))return;try{await(ghQ=ghQ.catch(()=>{}).then(()=>ghWrite(`timelines/${b.dataset.d}.json`,null)));timelinesUI()}catch(e){alert('Could not delete: '+e.message)}})}
+ catch(e){show('<div>Could not load: '+esc(e.message)+'</div>')}}
+$('#tll').onclick=timelinesUI;
 $('#un').onclick=()=>travel(-1);$('#re2').onclick=()=>travel(1);
 addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.target.matches('input')||!$('#dlg').hidden||!$('#rcm').hidden)return;const k=e.key.toLowerCase();if(k=='z'||k=='y'){e.preventDefault();travel(k=='y'||e.shiftKey?1:-1)}});
 setMode('place');
