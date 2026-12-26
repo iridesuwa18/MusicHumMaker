@@ -70,6 +70,8 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 .mini .hd{padding:3px}.mini .hd select,.mini .bt{display:none}.mini .ic{display:block;padding:8px 0;font-size:18px}
 #ed:not([data-m=nav]):not([data-m=del]) .n{touch-action:none}
 .n.ed{outline:2px solid #fff;z-index:2}.n.ed:not(.d):after{content:"⇔";position:absolute;left:100%;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:6px;background:#fff;color:#000;font:14px/24px system-ui;text-align:center}
+.lane .gr{position:absolute;top:0;height:100%;pointer-events:none;border-left:2px solid #fffa;background:#ffffff14}.lane .gr.odd{background:#ffffff05;border-left-style:dashed}
+.lane .gr span{position:sticky;top:0;display:inline-block;max-width:100%;overflow:hidden;white-space:nowrap;font-size:10px;line-height:14px;padding:0 4px;background:#000c;color:#fff;pointer-events:auto;z-index:4}
 </style></head><body>
 <div id="bar"><button id="pl">▶</button><button id="rw" aria-label="Back to start">⏮</button><span id="tm"></span>
 <button data-s="tool"><span id="mi">✏️</span><small>Tool</small></button><button data-s="record">🎤<small>Record</small></button><button data-s="song">🎼<small>Song</small></button><button data-s="view">🔍<small>View</small></button><button data-s="file">💾<small>File</small></button></div><div id="st"></div>
@@ -209,9 +211,14 @@ function mv(){const x=HW+pos*ppb,ph=$('#ph'),pm=$('#pm');if(ph)ph.style.left=x+'
 
 /* ---------- RENDER ---------- */
 const opts=s=>Object.entries(I).map(([k,v])=>`<option value="${k}" ${k==s?'selected':''}>${v.n}</option>`).join('');
-function drawN(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums',f=document.createDocumentFragment();L.querySelectorAll('.n').forEach(e=>e.remove());
+// one band per recording / loop copy; tap its label to select the whole group
+function groupBands(L,t){const G_={};for(const n of t.notes){if(!n.g)continue;const k=n.g+'/'+(n.c||0),b=G_[k]||(G_[k]={g:n.g,c:n.c||0,name:n.gn,a:n.s,z:n.s+n.l});b.a=Math.min(b.a,n.s);b.z=Math.max(b.z,n.s+n.l)}
+ for(const b of Object.values(G_)){const d=document.createElement('div'),x=document.createElement('span');d.className='gr'+(b.c%2?' odd':'');d.style.cssText=`left:${b.a*ppb}px;width:${(b.z-b.a)*ppb}px`;x.textContent=b.name+(b.c?' · loop '+(b.c+1):'');
+  x.onpointerdown=e=>e.stopPropagation();x.onclick=()=>{if(mode=='del')return;setMode('sel');SEL=new Set(t.notes.filter(n=>n.g==b.g).map(n=>n.id));selUI()};d.append(x);L.append(d)}}
+const groupName=kind=>kind+' '+(new Set(S.tracks.flatMap(t=>t.notes.filter(n=>n.gn?.startsWith(kind)).map(n=>n.g))).size+1);
+function drawN(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums',f=document.createDocumentFragment();L.querySelectorAll('.n,.gr').forEach(e=>e.remove());groupBands(L,t);
  for(const n of t.notes){const d=document.createElement('div');d.className='n'+(dr?' d':'');d.dataset.id=n.id;if(SEL.has(n.id))d.classList.add('pick');if(n.id==ACT&&mode!='del'&&mode!='sel')d.classList.add('ed');
-  d.style.cssText=`left:${n.s*ppb+(dr?2:0)}px;top:${ri(R,n.p,dr)*rh+1}px;width:${dr?rh-4:Math.max(8,n.l*ppb-1)}px;height:${rh-2}px;background:${I[t.inst].c}`;f.append(d)}
+  d.style.cssText=`left:${n.s*ppb+(dr?2:0)}px;top:${ri(R,n.p,dr)*rh+1}px;width:${dr?rh-4:Math.max(8,n.l*ppb-1)}px;height:${rh-2}px;background:${n.c%2?`color-mix(in srgb,${I[t.inst].c} 45%,white)`:I[t.inst].c}`;f.append(d)}
  L.append(f)}
 function render(){const sl=ed.scrollLeft,stp=ed.scrollTop,T=curTot=total(),W=T*ppb;ed.innerHTML='';
  const ct=document.createElement('div');ct.id='ct';ct.style.width=HW+W+'px';
@@ -313,7 +320,8 @@ function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null,hol
 $('#selbar').onclick=e=>{const x=e.target.dataset.x;if(!x)return;let msg='';
  if(x=='del')S.tracks.forEach(t=>t.notes=t.notes.filter(n=>!SEL.has(n.id)));
  if(x=='loop'){const all=picked(),a=Math.min(...all.map(n=>n.s)),len=Math.max(...all.map(n=>n.s+n.l))-a+clamp(+$('#lg').value||0,0,64),was=S.tracks.reduce((c,t)=>c+t.notes.length,0),k=clamp(Math.round(+$('#ln').value)||1,1,64),ids=new Set(SEL);
-  for(const t of S.tracks){const src=t.notes.filter(n=>SEL.has(n.id));for(let i=1;i<=k;i++)for(const n of src){const c={...n,id:uid(),s:n.s+i*len};
+  const gid=uid(),gname=groupName('Loop'),cs=all.map(n=>n.c||0),step=Math.max(...cs)-Math.min(...cs)+1;
+  for(const t of S.tracks){const src=t.notes.filter(n=>SEL.has(n.id));for(const n of src)if(!n.g)Object.assign(n,{g:gid,gn:gname,c:0});for(let i=1;i<=k;i++)for(const n of src){const c={...n,id:uid(),s:n.s+i*len,c:(n.c||0)+i*step};
     if(!t.notes.some(q=>q.p==c.p&&q.s==c.s))t.notes.push(c)}}
   SEL=ids;const added=S.tracks.reduce((c,t)=>c+t.notes.length,0)-was;msg=added?'Added '+added+' notes ('+k+' copies)':'Those copies are already there'}
  if(x=='del'||x=='none'){save();return setMode(prevMode),selUI()}
@@ -526,7 +534,7 @@ function rcDraw(){if(!RC)return;if(RC.node)RC.cur=clamp(ctx.currentTime-RC.p0,0,
 let G=null;
 const stepK=(p,k)=>{p=snapK(p);const d=Math.sign(k);for(let i=0;i<Math.abs(k);i++){do p+=d;while(!inKey(p))}return p};
 function dn(){const g=G,dr=g.inst=='drums',sp=g.raw.reduce((a,n)=>Math.max(a,n.s+n.l),0),L=g.len||Math.max(1,Math.ceil(sp)),k=g.spd>0?g.spd:-1/g.spd,out=[];
- for(let r=0;r<g.reps;r++)for(const n of g.raw){if(n.s>=L)continue;let p=n.p;if(!dr){p+=12*g.oct;p=S.snap&&(!g.edited||g.steps)?stepK(p,g.steps):p+g.steps}out.push({p,s:(n.s+r*L)/k,l:Math.min(n.l,L-n.s)/k})}
+ for(let r=0;r<g.reps;r++)for(const n of g.raw){if(n.s>=L)continue;let p=n.p;if(!dr){p+=12*g.oct;p=S.snap&&(!g.edited||g.steps)?stepK(p,g.steps):p+g.steps}out.push({p,r:r+(n.r||0),s:(n.s+r*L)/k,l:Math.min(n.l,L-n.s)/k})}
  return{out,L:L/k}}
 function openDlg(fr,pcm,ref){G={fr,pcm,ref,inst:cur().inst,oct:0,steps:0,reps:1,spd:1,len:ref?0:+$('#rl').value||0};conv(1)}
 function conv(first){const g=G,dr=g.inst=='drums';g.raw=dr?hum2drums(g.fr):hum2notes(g.fr);if(!dr&&S.fill)g.raw=fillGaps(g.raw,g.fr);g.steps=0;g.oct=0;if(g.edited){g.edited=0;g.len=g.len0;g.reps=1;g.spd=1}
@@ -548,7 +556,7 @@ function showDlg(){const g=G,dr=g.inst=='drums',{out,L}=dn(),ps=out.map(n=>n.p),
  <div class="r"><button data-a="prev" ${ok?'':'disabled'}>▶ Preview</button><button data-a="ok" class="on" ${ok?'':'disabled'}>Add to timeline</button><button data-a="no">Discard</button></div></div>`}
 function prev(){if(!G)return;ac();silence();const{out}=dn(),t=ctx.currentTime+.1,b=60/S.bpm;out.forEach(n=>note(G.inst,n.p,t+n.s*b,n.l*b,.95));if(G.ref&&G.hearref!==false)playRef(G.ref,0,G.ref.dur,.1)}
 function closeDlg(){G=null;$('#dlg').hidden=true;if(ctx)silence()}
-function applyG(){const{out}=dn(),off=G.ref?.type=='song'?0:Math.round(pos/S.grid)*S.grid,t={id:uid(),inst:G.inst,oct:0,mute:false,notes:out.map(n=>({id:uid(),p:n.p,s:n.s+off,l:n.l}))};
+function applyG(){const{out}=dn(),off=G.ref?.type=='song'?0:Math.round(pos/S.grid)*S.grid,t={id:uid(),inst:G.inst,oct:0,mute:false,notes:[]},g=uid(),gn=groupName('Hum');t.notes=out.map(n=>({id:uid(),p:n.p,s:n.s+off,l:n.l,g,gn,c:n.r||0}));
  if(t.inst!='drums'){const ps=out.map(n=>n.p).sort((a,b)=>a-b),{lo,hi}=I[t.inst];t.oct=clamp(Math.round((ps[ps.length>>1]-(lo+hi)/2)/12),-2,2)}
  S.tracks.push(t);if(G.withref&&G.ref?.type=='hum')S.tracks.push({id:uid(),inst:G.ref.ev[0].inst,oct:0,mute:false,notes:G.ref.ev.map(e=>({id:uid(),p:e.p,s:e.s*bps()+off,l:e.l*bps()}))});S.sel=t.id;closeDlg();save();render();ed.scrollTop=ed.scrollHeight;ed.scrollLeft=Math.max(0,off*ppb-40)}
 $('#dlg').addEventListener('click',e=>{const b=e.target.closest('button');if(!G||!b)return;const d=b.dataset;
@@ -561,13 +569,13 @@ $('#dlg').addEventListener('change',e=>{if(!G)return;const a=e.target.dataset.a,
 
 /* ---------- EDIT HUM BEFORE ADDING ---------- */
 function editOpen(){const{out,L}=dn();ac();stop();silence();
- const t={id:uid(),inst:G.inst,oct:0,mute:false,notes:out.map(n=>({id:uid(),p:n.p,s:n.s,l:n.l}))};
+ const t={id:uid(),inst:G.inst,oct:0,mute:false,notes:out.map(n=>({id:uid(),p:n.p,s:n.s,l:n.l,r:n.r}))};
  if(t.inst!='drums'&&out.length){const ps=out.map(n=>n.p).sort((a,b)=>a-b),{lo,hi}=I[t.inst];t.oct=clamp(Math.round((ps[ps.length>>1]-(lo+hi)/2)/12),-2,2)}
  ED={S,pos,ppb,x:ed.scrollLeft,y:ed.scrollTop,len:L*G.reps};
  S={...S,tracks:[t],sel:t.id};pos=0;$('#dlg').hidden=true;$('#edbar').hidden=false;document.body.classList.add('editing');
  SEL.clear();sync();render();selUI();ed.scrollLeft=0;ed.scrollTop=0}
 function editClose(keep){if(!ED)return;stop();silence();closeMenu();
- if(keep){const notes=S.tracks[0].notes.map(({p,s,l})=>({p,s,l})).sort((a,b)=>a.s-b.s);
+ if(keep){const notes=S.tracks[0].notes.map(({p,s,l,r})=>({p,s,l,r})).sort((a,b)=>a.s-b.s);
   if(!G.edited)G.len0=G.len;
   Object.assign(G,{raw:notes,edited:1,reps:1,spd:1,oct:0,steps:0,len:Math.ceil(notes.reduce((a,n)=>Math.max(a,n.s+n.l),ED.len))})}
  const o=ED;ED=null;S=o.S;pos=o.pos;ppb=o.ppb;$('#edbar').hidden=true;document.body.classList.remove('editing');
@@ -643,7 +651,7 @@ function loopsUI(msg){const m=$('#rcm'),all=Object.values(LOOPS).flat();m.hidden
  m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const p=all[b.dataset.a],n=loopsUI.n=clamp(Math.round(+$('#lr').value)||1,1,64),at=Math.floor(pos/4+1e-6)*4;stop();
   let t=cur().inst=='drums'?cur():S.tracks.find(x=>x.inst=='drums');if(!t){t={id:uid(),inst:'drums',oct:0,mute:false,notes:[]};S.tracks.push(t)}
   if($('#lx').checked)t.notes=t.notes.filter(q=>q.s<at||q.s>=at+n*4);
-  for(let r=0;r<n;r++)for(const h of hitsOf(p))if(!t.notes.some(q=>q.p==h.p&&q.s==at+r*4+h.s))t.notes.push({...h,id:uid(),s:at+r*4+h.s});
+  const g=uid();for(let r=0;r<n;r++)for(const h of hitsOf(p))if(!t.notes.some(q=>q.p==h.p&&q.s==at+r*4+h.s))t.notes.push({...h,id:uid(),s:at+r*4+h.s,g,gn:p[0],c:r});
   S.sel=t.id;pos=at+n*4;save();render();const top=m.firstChild.scrollTop;loopsUI('Added '+p[0]+' at bar '+(at/4+1)+' for '+n+' bars.');m.firstChild.scrollTop=top})}
 $('#dls').onclick=()=>loopsUI();
 /* ---------- VOLUME MIXER ---------- */
@@ -675,7 +683,7 @@ function humsUI(){const m=$('#rcm');m.hidden=false;
  const on=(k,f)=>m.querySelectorAll(`[data-${k}]`).forEach(b=>b.onclick=()=>f(b.dataset[k]));
  $('#hq').onclick=()=>m.hidden=true;
  on('p',async k=>{try{ac();const b=await getWav('hums',k);if(!b)return ghSay('Audio not found.');const a=await decode(b);playBuf(a.getChannelData(0),a.sampleRate)}catch(e){ghSay('Could not play: '+e.message)}});
- on('a',id=>{const h=HM[id],inst=I[h.inst]?h.inst:'piano',at=Math.round(pos/S.grid)*S.grid,t={id:uid(),inst,oct:0,mute:false,notes:h.notes.map(n=>({...n,id:uid(),s:n.s+at}))};S.tracks.push(t);S.sel=t.id;save();render();m.hidden=true;ed.scrollTop=ed.scrollHeight});
+ on('a',id=>{const h=HM[id],inst=I[h.inst]?h.inst:'piano',at=Math.round(pos/S.grid)*S.grid,t={id:uid(),inst,oct:0,mute:false,notes:[]},g=uid();t.notes=h.notes.map(n=>({...n,id:uid(),s:n.s+at,g,gn:h.name,c:n.r||0}));S.tracks.push(t);S.sel=t.id;save();render();m.hidden=true;ed.scrollTop=ed.scrollHeight});
  on('n',id=>{const v=prompt('New name',HM[id].name);if(!v)return;HM[id].name=v.trim().slice(0,30);saveHM();humsUI();const{gh,...meta}=HM[id];
   if(GH.token)ghQ=ghQ.then(()=>ghWrite(`hums/${id}.json`,new TextEncoder().encode(JSON.stringify(meta)))).catch(e=>ghSay('Rename failed on GitHub: '+e.message))});
  on('d',id=>{if(!confirm('Delete '+HM[id].name+' and its audio?'))return;delete HM[id];saveHM();putWav('hums',id,null);delete MINE['hums/'+id+'-final'];local('hums/'+id+'-final',null);
