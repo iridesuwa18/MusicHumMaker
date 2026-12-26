@@ -50,7 +50,7 @@ button{cursor:pointer}button.on{background:var(--ac);color:#fff}
 .cd h3{margin:0;font-size:16px}.r{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}.cd .r button{flex:1}
 button:disabled{opacity:.4}
 #edbar[hidden]{display:none}
-body.editing :is(#rec,#rl,#tch,#myi,#myh,#dls,#ai,#add,#smp,#xp,label:has(#sn),.hd select,.hd [data-a=del],#hint){display:none}
+body.editing :is(#rec,#rl,#tch,#myi,#myh,#dls,#mix,#ai,#add,#smp,#xp,label:has(#sn),.hd select,.hd [data-a=del],#hint){display:none}
 .n.pick{outline:2px solid #fff;outline-offset:-1px;filter:brightness(1.3)}
 .box{position:absolute;border:1px dashed #fff;background:#fff2;pointer-events:none;z-index:5}
 #selbar[hidden]{display:none}
@@ -76,7 +76,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 <div id="sh" hidden>
 <section id="s-tool" hidden><h3>Tool</h3><button data-m="place">✏️ Place</button><button data-m="del">🧽 Delete</button><button data-m="move">✋ Move notes</button><button data-m="sel">⬚ Select</button><button data-m="nav" class="w">↔️ Scroll only</button></section>
 <section id="s-record" hidden><h3>Record</h3><button id="rec">🎤 Hum</button><button id="tch">🥁 Teach drums</button><button id="myi">🎙 My instruments</button><button id="myh">🎤 My hums</button><label class="w">Hum length<select id="rl"><option value="0">Free</option><option value="4">1 bar</option><option value="8">2 bars</option><option value="16">4 bars</option></select></label><label class="c w"><input type="checkbox" id="sn">Snap hum to key</label></section>
-<section id="s-song" hidden><h3>Song</h3><label>Key<select id="key"></select></label><label>Scale<select id="sc"><option value="maj">Major (happy)</option><option value="min">Minor (moody)</option><option value="pen">Pentatonic</option><option value="all">All notes</option></select></label><label>BPM<input id="bpm" type="number" min="50" max="220"></label><label>Grid<select id="gr"><option value="1">1/4</option><option value="0.5">1/8</option><option value="0.25">1/16</option></select></label><button id="lp">🔁 Loop</button><button id="ff">⏭ Go to end</button><label class="w">New track<select id="ai"></select></label><button id="add" class="w">＋ Add track</button><button id="dls" class="w">🥁 Drum loops</button></section>
+<section id="s-song" hidden><h3>Song</h3><label>Key<select id="key"></select></label><label>Scale<select id="sc"><option value="maj">Major (happy)</option><option value="min">Minor (moody)</option><option value="pen">Pentatonic</option><option value="all">All notes</option></select></label><label>BPM<input id="bpm" type="number" min="50" max="220"></label><label>Grid<select id="gr"><option value="1">1/4</option><option value="0.5">1/8</option><option value="0.25">1/16</option></select></label><button id="lp">🔁 Loop</button><button id="ff">⏭ Go to end</button><label class="w">New track<select id="ai"></select></label><button id="add" class="w">＋ Add track</button><button id="dls">🥁 Drum loops</button><button id="mix">🎚 Volume</button></section>
 <section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
 <section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
@@ -144,7 +144,7 @@ function pluck(m,t,d,v,soft){const{b,fa}=ksBuf(m,soft),s=ctx.createBufferSource(
 /* Violin: bowed attack, pitch scoop, delayed vibrato, detuned saws through body resonances */
 function violin(m,t,d,v){const f=mtof(m),end=t+d,at=Math.min(.1,d*.6),lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=Math.min(5000,f*7);
  const pk=ctx.createBiquadFilter();pk.type='peaking';pk.frequency.value=500;pk.gain.value=6;pk.Q.value=1.2;
- const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3*v*Math.min(1,Math.pow(76/m,1.5)),t+at);g.gain.setTargetAtTime(0,end,.12);
+ const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.19*v*Math.min(1,Math.pow(76/m,1.5)),t+at);g.gain.setTargetAtTime(0,end,.12);
  lp.connect(pk);pk.connect(g);g.connect(bus);
  const lf=ctx.createOscillator(),lg=ctx.createGain();lf.frequency.value=5.2+Math.random()*.4;lg.gain.setValueAtTime(0,t+.15);lg.gain.linearRampToValueAtTime(f*.008,t+.6);lf.connect(lg);lf.start(t);lf.stop(end+.8);
  for(const dt of[-5,5]){const o=ctx.createOscillator();o.type='sawtooth';o.detune.value=dt;o.frequency.setValueAtTime(f*.985,t);o.frequency.linearRampToValueAtTime(f,t+.07);lg.connect(o.frequency);o.connect(lp);o.start(t);o.stop(end+.8)}
@@ -157,12 +157,12 @@ function drums(p,t,d,v){if(p==0){tn(t,150,45,.95*v,.4);nz(t,3000,'lowpass',.3*v,
  else tn(t,230,110,.8*v,.45)}
 const IN={piano,violin,drums,guitar:(...a)=>pluck(...a,0),bass:(...a)=>pluck(...a,1)};
 const RNG={piano:[28,96],guitar:[40,84],violin:[55,91],bass:[28,60]};
-function note(inst,p,w,d,v){ac();const q=RNG[inst];if(q){while(p<q[0])p+=12;while(p>q[1])p-=12}IN[inst](p,Math.max(w,ctx.currentTime),Math.max(d,.12),v)}
+function note(inst,p,w,d,v,vol=1){ac();const q=RNG[inst];if(q){while(p<q[0])p+=12;while(p>q[1])p-=12}const main=bus;if(vol!=1){bus=ctx.createGain();bus.gain.value=vol;bus.connect(main)}try{IN[inst](p,Math.max(w,ctx.currentTime),Math.max(d,.12),v)}finally{bus=main}}
 
 /* ---------- PLAYBACK ---------- */
 function sched(a,b){for(const t of S.tracks){if(t.mute)continue;const c={};
   for(const n of t.notes.filter(n=>n.s>=a&&n.s<b).sort((x,y)=>x.s-y.s||x.p-y.p)){const i=c[n.s]=(c[n.s]??-1)+1;
-   note(t.inst,n.p,t0+(n.s-b0)/bps()+(t.inst=='guitar'?i*.016:0),n.l/bps(),.8+Math.random()*.25)}}}
+   note(t.inst,n.p,t0+(n.s-b0)/bps()+(t.inst=='guitar'?i*.016:0),n.l/bps(),.8+Math.random()*.25,t.vol??1)}}}
 const loopEnd=()=>Math.max(4,Math.ceil(endB()/4)*4);let LEp=0;
 function tick(){const bp=bps(),now=ctx.currentTime;let lim=b0+(now-t0)*bp+.25*bp;const LE=loopEnd();
  if(S.loop&&lim>=LE){sched(sch,LE);LEp=LE;t0+=(LE-b0)/bp;b0=0;sch=0;lim-=LE;ed.scrollLeft=0}
@@ -189,7 +189,7 @@ function render(){const sl=ed.scrollLeft,stp=ed.scrollTop,T=curTot=total(),W=T*p
  const rm=$('#rul .rm'),setP=e=>{pos=Math.max(0,(e.clientX-rm.getBoundingClientRect().left)/ppb);rebase();mv()};
  rm.onpointerdown=e=>{rm.setPointerCapture(e.pointerId);D2=1;setP(e)};rm.onpointermove=e=>{if(D2)setP(e)};rm.onpointerup=rm.onpointercancel=()=>D2=0;
  for(const t of S.tracks){const R=rows(t),rh=RH(t),H=R.length*rh,dr=t.inst=='drums',row=document.createElement('div');row.className='row'+(t.id==S.sel?' sel':'');row.dataset.id=t.id;
-  row.innerHTML=`<div class="hd" style="height:${Math.min(H,240)}px"><button class="ic" data-a="side" title="Show track controls">${I[t.inst].n.split(' ')[0]}</button><select data-a="inst">${opts(t.inst)}</select><div class="bt">${dr?'':'<button data-a="dn" title="Octave down">▼</button><button data-a="up" title="Octave up">▲</button>'}<button data-a="mute" class="${t.mute?'on':''}" title="Mute">M</button><button data-a="all" title="Select all notes">All</button><button data-a="wipe" title="Clear this track's notes">🧹</button><button data-a="del" title="Delete track">✕</button></div></div>`;
+  row.innerHTML=`<div class="hd" style="height:${Math.min(H,240)}px"><button class="ic" data-a="side" title="Show track controls">${I[t.inst].n.split(' ')[0]}</button><select data-a="inst">${opts(t.inst)}</select><div class="bt">${dr?'':'<button data-a="dn" title="Octave down">▼</button><button data-a="up" title="Octave up">▲</button>'}<button data-a="vol" title="Volume">🎚</button><button data-a="mute" class="${t.mute?'on':''}" title="Mute">M</button><button data-a="all" title="Select all notes">All</button><button data-a="wipe" title="Clear this track's notes">🧹</button><button data-a="del" title="Delete track">✕</button></div></div>`;
   const L=document.createElement('div');L.className='lane';L.style.cssText=`width:${W}px;height:${H}px;background-size:${ppb}px 100%,${ppb*4}px 100%`;
   let bg='',h='<div class="ky">';R.forEach((m,i)=>{const top=i*rh,lab=dr?DR[m]:nm(m),c=dr?'':m%12==S.key?'tn':(S.scale=='all'&&[1,3,6,8,10].includes(m%12)?'bk':'');
    bg+=`<b class="${c}" style="top:${top}px;height:${rh}px"></b>`;h+=`<span style="top:${top}px;line-height:${rh}px">${lab}</span>`});
@@ -207,17 +207,17 @@ function pick(id){S.sel=id;document.querySelectorAll('.row').forEach(r=>r.classL
 
 function bind(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';
  const xy=e=>{const r=L.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]},row=y=>clamp(Math.floor(y/rh),0,R.length-1);
- const mk=(s,i)=>{const n={id:uid(),p:R[i],s,l:dr?.25:Math.max(S.grid,1)};t.notes.push(n);note(t.inst,n.p,0,.6,1);return n};
+ const mk=(s,i)=>{const n={id:uid(),p:R[i],s,l:dr?.25:Math.max(S.grid,1)};t.notes.push(n);note(t.inst,n.p,0,.6,1,t.vol??1);return n};
  const delAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.n');if(!el||!L.contains(el))return;t.notes=t.notes.filter(q=>q.id!=el.dataset.id);drawN(L,t)};
  L.onpointerdown=e=>{if(mode=='nav'||mode=='sel')return;ac();pick(t.id);const[x,y]=xy(e),el=e.target.closest('.n');L.setPointerCapture(e.pointerId);
   if(mode=='del'){D={mode:'del'};delAt(e);return}
   document.querySelectorAll('.n.ed').forEach(q=>q.classList.remove('ed'));ACT=null;
-  if(el){const n=t.notes.find(q=>q.id==el.dataset.id);ACT=n.id;note(t.inst,n.p,0,.5,1);D={n,x0:x,y0:y,s0:n.s,l0:n.l,i0:ri(R,n.p,dr),mode:!dr&&x>(n.s+n.l)*ppb-Math.min(10,n.l*ppb/3)?'rs':'mv',moved:0};drawN(L,t)}
+  if(el){const n=t.notes.find(q=>q.id==el.dataset.id);ACT=n.id;note(t.inst,n.p,0,.5,1,t.vol??1);D={n,x0:x,y0:y,s0:n.s,l0:n.l,i0:ri(R,n.p,dr),mode:!dr&&x>(n.s+n.l)*ppb-Math.min(10,n.l*ppb/3)?'rs':'mv',moved:0};drawN(L,t)}
   else if(mode=='place')D={n:0,x0:x,y0:y,s:Math.floor(x/ppb/S.grid)*S.grid,i:row(y),mode:'new',moved:0}};
  L.onpointermove=e=>{if(!D)return;if(D.mode=='del'){delAt(e);return}const[x,y]=xy(e),g=S.grid;if(Math.abs(x-D.x0)>6||Math.abs(y-D.y0)>6)D.moved=1;if(!D.moved)return;
   if(D.mode=='new'){if(!D.n)D.n=mk(D.s,D.i);if(!dr)D.n.l=Math.max(g,Math.round((x/ppb-D.n.s)/g)*g)}
   else if(D.mode=='rs')D.n.l=Math.max(g,Math.round((D.l0+(x-D.x0)/ppb)/g)*g);
-  else{D.n.s=Math.max(0,Math.round((D.s0+(x-D.x0)/ppb)/g)*g);const i=clamp(D.i0+Math.round((y-D.y0)/rh),0,R.length-1);if(R[i]!=D.n.p){D.n.p=R[i];note(t.inst,R[i],0,.4,1)}}
+  else{D.n.s=Math.max(0,Math.round((D.s0+(x-D.x0)/ppb)/g)*g);const i=clamp(D.i0+Math.round((y-D.y0)/rh),0,R.length-1);if(R[i]!=D.n.p){D.n.p=R[i];note(t.inst,R[i],0,.4,1,t.vol??1)}}
   drawN(L,t)};
  L.onpointerup=()=>{if(!D)return;if(D.mode=='del'){D=null;save();if(total()!=curTot)render();return}
   if(!D.moved){if(D.mode=='new')D.n=mk(D.s,D.i)}
@@ -225,7 +225,7 @@ function bind(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';
   D=null;drawN(L,t);save();if(total()!=curTot)render()};
  L.onpointercancel=()=>{if(D&&D.mode=='new'&&D.n)t.notes=t.notes.filter(q=>q!==D.n);D=null;drawN(L,t)}}
 
-ed.addEventListener('click',e=>{const hd=e.target.closest('.hd');if(!hd)return;const t=S.tracks.find(x=>x.id==hd.parentNode.dataset.id);pick(t.id);const a=e.target.dataset.a;if(a=='side'){side();return}
+ed.addEventListener('click',e=>{const hd=e.target.closest('.hd');if(!hd)return;const t=S.tracks.find(x=>x.id==hd.parentNode.dataset.id);pick(t.id);const a=e.target.dataset.a;if(a=='side'){side();return}if(a=='vol')return mixUI();
  if(a=='all'){if(allOn(t))return setMode(prevMode);if(!t.notes.length)return st('This track has no notes to select');st('');setMode('sel');SEL=new Set(t.notes.map(n=>n.id));selUI();return}
  if(a=='wipe'){if(!t.notes.length||!confirm('Clear all notes from this track?'))return;t.notes.forEach(n=>SEL.delete(n.id));t.notes=[];save();render();selUI();return}
  if(a=='up'||a=='dn'){const d=a=='up'?1:-1;if(Math.abs(t.oct+d)>2)return;t.oct+=d;t.notes.forEach(n=>n.p+=12*d);const k=t.id+t.inst;if(t.notes.length)VS[k]=Math.max(0,VS[k]-d*SC[S.scale].length*RH(t));else delete VS[k]}
@@ -530,7 +530,7 @@ const closeMenu=()=>sh.hidden=true;
 const openSheet=n=>{sh.hidden=false;sh.querySelectorAll('section').forEach(x=>x.hidden=x.id!='s-'+n)};
 const setMode=m=>{mode=m;if(m!='sel')prevMode=m;$('#mi').textContent=ICON[m];sh.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m==m));ed.dataset.m=m;if(m!='sel')SEL.clear();closeMenu();if(curTot){render();selUI()}};
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)openSheet(b.dataset.s)});
-sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','myi','myh','dls','add','smp','clr','xp','ff'].includes(b.id))closeMenu()};
+sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','myi','myh','dls','mix','add','smp','clr','xp','ff'].includes(b.id))closeMenu()};
 ['touchstart','touchmove','wheel'].forEach(v=>ed.addEventListener(v,()=>ut=Date.now(),{passive:true}));
 async function exportWav(){const end=endB();if(!S.tracks.some(t=>!t.mute&&t.notes.length))return st('Nothing to export: add or unmute some notes first');
  ac();stop();st('Making your audio file…');const sr=ctx.sampleRate,off=new OfflineAudioContext(2,Math.ceil((end/bps()+3)*sr),sr),keep=[ctx,bus,comp,cv,nb];
@@ -583,7 +583,14 @@ function loopsUI(msg){const m=$('#rcm'),all=Object.values(LOOPS).flat();m.hidden
   if($('#lx').checked)t.notes=t.notes.filter(q=>q.s<at||q.s>=at+n*4);
   for(let r=0;r<n;r++)for(const h of hitsOf(p))if(!t.notes.some(q=>q.p==h.p&&q.s==at+r*4+h.s))t.notes.push({...h,id:uid(),s:at+r*4+h.s});
   S.sel=t.id;pos=at+n*4;save();render();const top=m.firstChild.scrollTop;loopsUI('Added '+p[0]+' at bar '+(at/4+1)+' for '+n+' bars.');m.firstChild.scrollTop=top})}
-$('#dls').onclick=()=>loopsUI();$('#myi').onclick=instUI;
+$('#dls').onclick=()=>loopsUI();
+/* ---------- VOLUME MIXER ---------- */
+function mixUI(){const m=$('#rcm');m.hidden=false;
+ m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🎚 Volume</h3>${S.tracks.map((t,i)=>`<div class="r"><span style="flex:1">${i+1}. ${I[t.inst].n}${t.mute?' (muted)':''}</span><b>${Math.round((t.vol??1)*100)}%</b><input type="range" data-v="${i}" min="0" max="200" step="5" value="${Math.round((t.vol??1)*100)}" aria-label="Volume of track ${i+1}" style="flex:1 0 100%;padding:0;height:36px"></div>`).join('')}<button id="mq">Done</button></div>`;
+ m.querySelectorAll('[data-v]').forEach(x=>{const t=S.tracks[x.dataset.v];x.oninput=()=>{t.vol=x.value/100;x.previousElementSibling.textContent=x.value+'%';save()};
+  x.onchange=()=>{if(!playing){const q=t.notes[0];note(t.inst,q?q.p:t.inst=='drums'?0:I[t.inst].lo+12,0,.6,1,t.vol)}}});
+ $('#mq').onclick=()=>m.hidden=true}
+$('#mix').onclick=mixUI;$('#myi').onclick=instUI;
 /* ---------- MY HUMS ---------- */
 let HM={};try{HM=JSON.parse(localStorage.getItem('h2s-hums'))||{}}catch{}
 const saveHM=()=>{try{localStorage.setItem('h2s-hums',JSON.stringify(HM))}catch{}};
