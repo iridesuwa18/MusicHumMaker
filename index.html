@@ -207,7 +207,7 @@ const loopEnd=()=>Math.max(4,Math.ceil(endB()/4)*4);let LEp=0;
 function tick(){const bp=bps(),now=ctx.currentTime;let lim=b0+(now-t0)*bp+.25*bp;const LE=loopEnd();
  if(S.loop&&lim>=LE){sched(sch,LE);LEp=LE;t0+=(LE-b0)/bp;b0=0;sch=0;lim-=LE;ed.scrollLeft=0}
  sched(sch,lim);sch=lim;if(!S.loop&&b0+(now-t0)*bp>endB()+1.5)stop()}
-function play(){if(playing)return stop();ac();playing=true;LEp=0;b0=pos;t0=ctx.currentTime+.06;sch=b0;timer=setInterval(tick,30);$('#pl').textContent='⏸';loop()}
+function play(){if(playing)return stop();ac();stopPreview();playing=true;LEp=0;b0=pos;t0=ctx.currentTime+.06;sch=b0;timer=setInterval(tick,30);$('#pl').textContent='⏸';loop()}
 function silence(){const o=bus;o.gain.setTargetAtTime(0,ctx.currentTime,.03);setTimeout(()=>o.disconnect(),600);newBus()}
 function stop(){if(!playing)return;playing=false;clearInterval(timer);$('#pl').textContent='▶';silence()}
 function rebase(){if(playing){b0=pos;t0=ctx.currentTime+.03;sch=b0}}
@@ -404,8 +404,11 @@ async function getWav(dir,name){const k=dir+'/'+name;let b=MINE[k]||await local(
 function putWav(dir,name,wav,meta){const k=dir+'/'+name;if(wav)MINE[k]=wav;else delete MINE[k];local(k,wav);return ghSync(dir,name,wav,meta)}
 async function ghLoad(){if(!GH.repo)return;try{const list=await ghGet('drums');let n=0;for(let i=0;i<DR.length;i++){if(!list?.some(f=>f.name==slug(i)+'.json'))continue;const f=await ghGet(`drums/${slug(i)}.json`);KIT[i]=JSON.parse(atob(f.content));delete MINE['drums/'+slug(i)];await local('drums/'+slug(i),null);n++}saveKit();ghSay('Loaded '+n+' drums from GitHub')}catch(e){ghSay('Could not load from GitHub: '+e.message)}}
 const decode=b=>ac().decodeAudioData(b.slice().buffer);
-function playBuf(d,sr){ac();stop();const b=ctx.createBuffer(1,d.length,sr);b.getChannelData(0).set(d);const x=ctx.createBufferSource();x.buffer=b;x.connect(ctx.destination);x.start()}
-async function playMine(i){ac();try{const b=await getWav('drums',slug(i));if(!b)return ghSay('No recording of '+DR[i]+' yet. Record it once.');const a=await decode(b);playBuf(a.getChannelData(0),a.sampleRate)}catch(e){ghSay('Could not play: '+e.message)}}
+let PV=null,pvId=0;
+// cuts any sample/preview that is playing, and cancels ones still loading
+function stopPreview(){pvId++;if(PV){PV.onended=null;PV.stop();PV.disconnect();PV=null}$('#rcm').querySelectorAll('audio').forEach(a=>a.pause());if(ctx&&!playing)silence()}
+function playBuf(d,sr,max){ac();stop();stopPreview();const b=ctx.createBuffer(1,d.length,sr);b.getChannelData(0).set(d);const x=ctx.createBufferSource();x.buffer=b;x.connect(ctx.destination);x.onended=()=>{if(PV===x)PV=null};PV=x;x.start(0,0,max||b.duration)}
+async function playMine(i){ac();stopPreview();const my=pvId;try{const b=await getWav('drums',slug(i));if(!b)return ghSay('No recording of '+DR[i]+' yet. Record it once.');const a=await decode(b);if(my==pvId)playBuf(a.getChannelData(0),a.sampleRate)}catch(e){ghSay('Could not play: '+e.message)}}
 function monoWav(chunks,sr){const n=chunks.reduce((a,c)=>a+c.length,0),v=new DataView(new ArrayBuffer(44+n*2)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0))),u=(o,x)=>v.setUint32(o,x,true),h=(o,x)=>v.setUint16(o,x,true);
  w(0,'RIFF');u(4,36+n*2);w(8,'WAVEfmt ');u(16,16);h(20,1);h(22,1);u(24,sr);u(28,sr*2);h(32,2);h(34,16);w(36,'data');u(40,n*2);let o=44;for(const c of chunks)for(const x of c){v.setInt16(o,clamp(x,-1,1)*32767,true);o+=2}return new Uint8Array(v.buffer)}
 /* ---------- MY INSTRUMENTS ---------- */
@@ -426,7 +429,7 @@ function irStop(){if(!IR)return null;const r=IR;IR=null;clearTimeout(r.to);r.tap
 function instUI(){const m=$('#rcm');m.hidden=false;m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🎙 My instruments</h3><div style="color:var(--mu)">Record one clear sound or note, up to 6 seconds.</div>
  <button id="inew" class="on">⏺ Record new sound</button>${Object.entries(CI).map(([id,c])=>`<div class="r"><span style="flex:1 0 100%">${esc(c.name)} · ${nm(c.root)}</span><button data-p="${id}">▶ Play</button><button data-e="${id}">✎ Edit</button><button data-d="${id}">🗑 Delete</button></div>`).join('')}<div id="ghs" style="color:var(--mu)">${ghMsg}</div><button id="idone">Done</button></div>`;
  $('#inew').onclick=()=>irToggle();$('#idone').onclick=()=>{irStop();m.hidden=true};
- m.querySelectorAll('[data-p]').forEach(x=>x.onclick=async()=>{const id=x.dataset.p;ac();if(!BUF[id])await loadBuf(id);if(BUF[id])playBuf(BUF[id].getChannelData(0),BUF[id].sampleRate)});
+ m.querySelectorAll('[data-p]').forEach(x=>x.onclick=async()=>{const id=x.dataset.p;ac();stopPreview();const my=pvId;if(!BUF[id])await loadBuf(id);if(my==pvId&&BUF[id])playBuf(BUF[id].getChannelData(0),BUF[id].sampleRate)});
  m.querySelectorAll('[data-e]').forEach(x=>x.onclick=()=>editSound(x.dataset.e));
  m.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{const id=x.dataset.d;if(!confirm('Delete '+CI[id].name+'? Tracks using it switch to piano.'))return;putWav('instruments',id,null);dropI(id);instUI()})}
 async function irToggle(id){if(IR){const r=irStop(),sr=ctx.sampleRate,all=new Float32Array(r.pcm.reduce((a,c)=>a+c.length,0));let o=0;for(const c of r.pcm){all.set(c,o);o+=c.length}
@@ -461,7 +464,7 @@ function teachUI(msg){const m=$('#rcm');m.hidden=false;m.innerHTML=`<div class="
  m.querySelectorAll('[data-ed]').forEach(x=>x.onclick=()=>editSound(+x.dataset.ed));
  m.querySelectorAll('[data-mine]').forEach(x=>x.onclick=()=>playMine(+x.dataset.mine));
  $('#ghc').onclick=async()=>{GH={repo:$('#ghr').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$|\.git$/g,''),token:$('#ght').value.trim()};try{localStorage.setItem('h2s-gh',JSON.stringify(GH))}catch{}await ghLoad();await ciLoad();await hmLoad();if(!m.hidden&&!TC)teachUI()};
- m.querySelectorAll('[data-hear]').forEach(x=>x.onclick=()=>{ac();stop();for(let k=0;k<4;k++)note('drums',+x.dataset.hear,ctx.currentTime+.05+k*.6,.5,1)});
+ m.querySelectorAll('[data-hear]').forEach(x=>x.onclick=()=>{ac();stop();stopPreview();for(let k=0;k<4;k++)note('drums',+x.dataset.hear,ctx.currentTime+.05+k*.6,.5,1)});
  m.querySelectorAll('[data-rec]').forEach(x=>x.onclick=()=>teach(+x.dataset.rec));
  m.querySelectorAll('[data-clr]').forEach(x=>x.onclick=()=>{const i=+x.dataset.clr;if(!confirm('Delete your '+DR[i]+' recording?'))return;delete KIT[i];delete MINE[i];saveKit();putWav('drums',slug(i),null);teachUI()});
  m.querySelector('[data-done]').onclick=()=>{teachStop();m.hidden=true}}
@@ -676,7 +679,7 @@ function loopsUI(msg){const m=$('#rcm'),all=Object.values(LOOPS).flat();m.hidden
  <label class="r">Repeat (bars) <input id="lr" type="number" min="1" max="64" value="${loopsUI.n||4}" style="width:80px"></label><label><input type="checkbox" id="lx" checked> Replace drums already there</label>
  ${Object.entries(LOOPS).map(([g,l])=>`<b>${g}</b>`+l.map(p=>`<div class="r"><span style="flex:1">${p[0]}</span><button style="flex:none" data-h="${all.indexOf(p)}">▶</button><button style="flex:none" data-a="${all.indexOf(p)}">＋ Add</button></div>`).join('')).join('')}<button id="lq">Done</button></div>`;
  $('#lq').onclick=()=>{silence();m.hidden=true};
- m.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{ac();stop();silence();const t=ctx.currentTime+.1;for(let r=0;r<2;r++)for(const h of hitsOf(all[b.dataset.h]))note('drums',h.p,t+(r*4+h.s)/bps(),.25,.9)});
+ m.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{ac();stop();stopPreview();const t=ctx.currentTime+.1;for(let r=0;r<2;r++)for(const h of hitsOf(all[b.dataset.h]))note('drums',h.p,t+(r*4+h.s)/bps(),.25,.9)});
  m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const p=all[b.dataset.a],n=loopsUI.n=clamp(Math.round(+$('#lr').value)||1,1,64),at=Math.floor(pos/4+1e-6)*4;stop();
   let t=cur().inst=='drums'?cur():S.tracks.find(x=>x.inst=='drums');if(!t){t={id:uid(),inst:'drums',oct:0,mute:false,notes:[]};S.tracks.push(t)}
   if($('#lx').checked)t.notes=t.notes.filter(q=>q.s<at||q.s>=at+n*4);
@@ -711,13 +714,16 @@ function humsUI(){const m=$('#rcm');m.hidden=false;
  m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🎤 My hums</h3>${Object.entries(HM).map(([id,h])=>`<div class="r"><span style="flex:1 0 100%">${esc(h.name)}</span><button data-p="${id}">▶ Recording</button><button data-p="${id}-final">▶ Finished</button><button data-a="${id}">＋ Add to song</button><button data-n="${id}">✎ Rename</button><button data-d="${id}">🗑 Delete</button></div>`).join('')||'<div>No saved hums yet. Record a hum, then tap Save hum.</div>'}<div id="ghs" style="color:var(--mu)">${ghMsg}</div><button id="hq">Done</button></div>`;
  const on=(k,f)=>m.querySelectorAll(`[data-${k}]`).forEach(b=>b.onclick=()=>f(b.dataset[k]));
  $('#hq').onclick=()=>m.hidden=true;
- on('p',async k=>{try{ac();const b=await getWav('hums',k);if(!b)return ghSay('Audio not found.');const a=await decode(b);playBuf(a.getChannelData(0),a.sampleRate)}catch(e){ghSay('Could not play: '+e.message)}});
+ on('p',async k=>{try{ac();stopPreview();const my=pvId;const b=await getWav('hums',k);if(!b)return ghSay('Audio not found.');const a=await decode(b),h=HM[k.replace('-final','')];if(my==pvId)playBuf(a.getChannelData(0),a.sampleRate,k.endsWith('-final')&&h?.notes.some(n=>n.r)?.05+h.period*60/h.bpm:0)}catch(e){ghSay('Could not play: '+e.message)}});
  on('a',id=>{const h=HM[id],inst=I[h.inst]?h.inst:'piano',at=Math.round(pos/S.grid)*S.grid,t={id:uid(),inst,oct:0,mute:false,notes:[]},g=uid();t.notes=h.notes.map(n=>({...n,id:uid(),s:n.s+at,g,gn:h.name,c:n.r||0,per:h.period}));S.tracks.push(t);S.sel=t.id;save();render();m.hidden=true;ed.scrollTop=ed.scrollHeight});
  on('n',id=>{const v=prompt('New name',HM[id].name);if(!v)return;HM[id].name=v.trim().slice(0,30);saveHM();humsUI();const{gh,...meta}=HM[id];
   if(GH.token)ghQ=ghQ.then(()=>ghWrite(`hums/${id}.json`,new TextEncoder().encode(JSON.stringify(meta)))).catch(e=>ghSay('Rename failed on GitHub: '+e.message))});
  on('d',id=>{if(!confirm('Delete '+HM[id].name+' and its audio?'))return;delete HM[id];saveHM();putWav('hums',id,null);delete MINE['hums/'+id+'-final'];local('hums/'+id+'-final',null);
   if(GH.token)ghQ=ghQ.then(()=>ghWrite(`hums/${id}-final.wav`,null)).catch(e=>ghSay('Delete failed on GitHub: '+e.message));humsUI()})}
 $('#myh').onclick=humsUI;
+// closing a popup cuts its audio; the export player also cuts any other preview
+new MutationObserver(()=>{if($('#rcm').hidden)stopPreview()}).observe($('#rcm'),{attributes:true,attributeFilter:['hidden']});
+$('#rcm').addEventListener('play',()=>{stop();pvId++;if(PV){PV.stop();PV=null}if(ctx)silence()},true);
 const de=document.documentElement;
 $('#fs').onclick=()=>{closeMenu();const f=de.requestFullscreen||de.webkitRequestFullscreen;if(!f)return st('On iPhone, use File → Install app for full screen');document.fullscreenElement||document.webkitFullscreenElement?(document.exitFullscreen||document.webkitExitFullscreen).call(document):f.call(de)};
 let dip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e});
