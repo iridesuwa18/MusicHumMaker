@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Hum2Song – make real-sounding music</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#1d2029"><title>Hum2Song – make real-sounding music</title>
 <style>
 :root{--bg:#14161c;--p:#1d2029;--p2:#292d3a;--tx:#e9ecf3;--mu:#8b93a7;--ac:#ff7a59;--ln:#ffffff18}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -50,26 +50,38 @@ button{cursor:pointer}button.on{background:var(--ac);color:#fff}
 .cd h3{margin:0;font-size:16px}.r{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}.cd .r button{flex:1}
 button:disabled{opacity:.4}
 #edbar[hidden]{display:none}
-body.editing :is(#rec,#rl,#tch,#ai,#add,#smp,label:has(#sn),.hd select,.hd [data-a=del],#hint){display:none}
+body.editing :is(#rec,#rl,#tch,#ai,#add,#smp,#xp,label:has(#sn),.hd select,.hd [data-a=del],#hint){display:none}
 .n.pick{outline:2px solid #fff;outline-offset:-1px;filter:brightness(1.3)}
 .box{position:absolute;border:1px dashed #fff;background:#fff2;pointer-events:none;z-index:5}
 #selbar[hidden]{display:none}
 #ed[data-m=sel] .lane{touch-action:none}
+html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
+#bar{display:flex;gap:4px;padding:6px;background:var(--p);flex:none;align-items:stretch}
+#bar button{flex:1;min-width:0;height:48px;padding:2px;font-size:18px;line-height:1.1}
+#bar small{display:block;font-size:10px}#bar #tm{flex:none;width:58px;text-align:center;align-self:center;color:var(--tx);font-size:14px}#tm small{color:var(--mu)}
+#st:not(:empty){padding:4px 10px;font-size:12px}
+#sh{position:fixed;inset:0;z-index:40;background:#0008;display:flex;align-items:flex-end;justify-content:center}#sh[hidden],#sh section[hidden]{display:none}
+#sh section{background:var(--p);width:100%;max-width:480px;max-height:80%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#sh h3,#sh .w{grid-column:1/-1;margin:0}#sh button,#sh select,#sh input:not([type=checkbox]){min-height:46px;width:100%}
+#sh label{display:flex;flex-direction:column;gap:4px;color:var(--mu)}#sh label.c{flex-direction:row;align-items:center}
+#rul{display:flex;height:32px;flex:none;background:var(--p);border-bottom:1px solid var(--ln)}
+#rul .rc{position:static;width:var(--hw);padding:0;border-radius:0}.clip{flex:1;overflow:hidden}.clip .rm{height:100%}
+.hd{width:var(--hw)}#ph{top:0}.ic{display:none}
+.mini .hd{padding:3px}.mini .hd select,.mini .bt{display:none}.mini .ic{display:block;padding:8px 0;font-size:18px}
 </style></head><body>
-<div class="tb"><button id="sb" title="Scroll the timeline (no editing)" style="font-size:16px">↔️</button><button id="mb">✏️ Place ▾</button><button id="pl">▶</button><button id="rw" title="Back to start">⏮</button><button id="ff" title="Go to end of track">⏭</button><button id="lp" title="Loop the song">🔁</button><span id="tm">1.1</span>
-<label>BPM<input id="bpm" type="number" min="50" max="220" style="width:64px"></label>
-<button id="rec">🎤 Hum</button><button id="tch">🥁 Teach</button><select id="rl"><option value="0">Hum: free</option><option value="4">Hum: 1 bar</option><option value="8">Hum: 2 bars</option><option value="16">Hum: 4 bars</option></select><span id="st"></span></div>
-<div class="tb"><select id="key"></select><select id="sc"><option value="maj">Major (happy)</option><option value="min">Minor (moody)</option><option value="pen">Pentatonic (can't sound wrong)</option><option value="all">All notes</option></select>
-<select id="gr"><option value="1">Grid 1/4</option><option value="0.5">Grid 1/8</option><option value="0.25">Grid 1/16</option></select>
-<label><input type="checkbox" id="sn">Snap hum to key</label>
-<button id="zo">−</button><input type="range" id="zm" min="10" max="160" style="padding:0;width:90px"><button id="zi">＋</button>
-<select id="ai"></select><button id="add">Add track</button><button id="clr">🗑 Clear all</button><button id="smp">Load sample</button></div>
-<div id="hint">↔️ scrolls the timeline with no editing · hold the next button to choose ✏️ Place · 🧽 Delete · ✋ Move notes · drag the ruler to move the playhead · 🎤 hums into the selected track. <u>Got it</u></div>
+<div id="bar"><button id="pl">▶</button><button id="rw" aria-label="Back to start">⏮</button><span id="tm"></span>
+<button data-s="tool"><span id="mi">✏️</span><small>Tool</small></button><button data-s="record">🎤<small>Record</small></button><button data-s="song">🎼<small>Song</small></button><button data-s="view">🔍<small>View</small></button><button data-s="file">💾<small>File</small></button></div><div id="st"></div>
+<div id="sh" hidden>
+<section id="s-tool" hidden><h3>Tool</h3><button data-m="place">✏️ Place</button><button data-m="del">🧽 Delete</button><button data-m="move">✋ Move notes</button><button data-m="sel">⬚ Select</button><button data-m="nav" class="w">↔️ Scroll only</button></section>
+<section id="s-record" hidden><h3>Record</h3><button id="rec">🎤 Hum</button><button id="tch">🥁 Teach drums</button><label class="w">Hum length<select id="rl"><option value="0">Free</option><option value="4">1 bar</option><option value="8">2 bars</option><option value="16">4 bars</option></select></label><label class="c w"><input type="checkbox" id="sn">Snap hum to key</label></section>
+<section id="s-song" hidden><h3>Song</h3><label>Key<select id="key"></select></label><label>Scale<select id="sc"><option value="maj">Major (happy)</option><option value="min">Minor (moody)</option><option value="pen">Pentatonic</option><option value="all">All notes</option></select></label><label>BPM<input id="bpm" type="number" min="50" max="220"></label><label>Grid<select id="gr"><option value="1">1/4</option><option value="0.5">1/8</option><option value="0.25">1/16</option></select></label><button id="lp">🔁 Loop</button><button id="ff">⏭ Go to end</button><label class="w">New track<select id="ai"></select></label><button id="add" class="w">＋ Add track</button></section>
+<section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
+<section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
 <div id="selbar" class="tb" hidden><b id="sc0"></b><button data-x="del">🗑 Delete</button><label>Loop <input id="ln" type="number" min="1" max="64" value="1" inputmode="numeric" style="width:60px"> more</label><label>Gap <input id="lg" type="number" min="0" max="64" step="0.25" value="0" inputmode="decimal" style="width:64px"> beats</label><button data-x="loop">🔁 Add</button><button data-x="none">✕ Deselect</button></div>
-<div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
+<div id="rul"></div><div id="ed"></div><div id="dlg" hidden></div><div id="rcm" hidden></div><div id="mm" hidden></div>
 <script>
-const $=s=>document.querySelector(s),ed=$('#ed'),HW=132;
+const $=s=>document.querySelector(s),ed=$('#ed'),HWF=()=>document.body.classList.contains('mini')?44:132;let HW=132;
 const NM=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const SC={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10],pen:[0,2,4,7,9],all:[0,1,2,3,4,5,6,7,8,9,10,11]};
 const I={piano:{n:'🎹 Piano',lo:48,hi:72,c:'#5ab0ff'},guitar:{n:'🎸 Guitar',lo:40,hi:64,c:'#ffb340'},violin:{n:'🎻 Violin',lo:55,hi:79,c:'#c77dff'},bass:{n:'🎸 Bass',lo:28,hi:52,c:'#4cd68a'},drums:{n:'🥁 Drums',c:'#ff6b6b'}};
@@ -98,13 +110,14 @@ const total=()=>Math.ceil(Math.max(32,endB()+8)/4)*4;
 /* ---------- AUDIO ---------- */
 let ctx,bus,comp,cv,nb;
 function newBus(){bus=ctx.createGain();bus.gain.value=.8;bus.connect(comp);bus.connect(cv)}
-function ac(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();const sr=ctx.sampleRate;
+function ac(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();graph()}
+ if(ctx.state!='running'&&!ctx.startRendering)ctx.resume();return ctx}
+function graph(){const sr=ctx.sampleRate;
  comp=ctx.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=4;const out=ctx.createGain();out.gain.value=.75;comp.connect(out);out.connect(ctx.destination);
  cv=ctx.createConvolver();const L=sr*1.8|0,ib=ctx.createBuffer(2,L,sr);
  for(let c=0;c<2;c++){const d=ib.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/L,3.2)}
  cv.buffer=ib;const w=ctx.createGain();w.gain.value=.15;cv.connect(w);w.connect(comp);
  nb=ctx.createBuffer(1,sr*1.5|0,sr);const nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;newBus()}
- if(ctx.state!='running')ctx.resume();return ctx}
 function nz(t,fq,ty,a,dec,q=1){const s=ctx.createBufferSource();s.buffer=nb;const f=ctx.createBiquadFilter();f.type=ty;f.frequency.value=fq;f.Q.value=q;const g=ctx.createGain();g.gain.setValueAtTime(a,t);g.gain.exponentialRampToValueAtTime(.001,t+dec);s.connect(f);f.connect(g);g.connect(bus);s.start(t,Math.random()*.2);s.stop(t+dec+.05)}
 function tn(t,f0,f1,a,dec,ty='sine'){const o=ctx.createOscillator();o.type=ty;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dec*.4);const g=ctx.createGain();g.gain.setValueAtTime(a,t);g.gain.exponentialRampToValueAtTime(.001,t+dec);o.connect(g);g.connect(bus);o.start(t);o.stop(t+dec+.05)}
 /* Piano: inharmonic additive partials, paired strings, hammer thump, natural decay that keeps ringing while held */
@@ -157,7 +170,7 @@ function silence(){const o=bus;o.gain.setTargetAtTime(0,ctx.currentTime,.03);set
 function stop(){if(!playing)return;playing=false;clearInterval(timer);$('#pl').textContent='▶';silence()}
 function rebase(){if(playing){b0=pos;t0=ctx.currentTime+.03;sch=b0}}
 function loop(){if(!playing)return;let x=b0+(ctx.currentTime-t0)*bps();if(x<0)x+=LEp;pos=Math.max(0,x);mv();requestAnimationFrame(loop)}
-function mv(){const x=HW+pos*ppb,ph=$('#ph'),pm=$('#pm');if(ph)ph.style.left=x+'px';if(pm)pm.style.left=pos*ppb+'px';$('#tm').textContent=(Math.floor(pos/4)+1)+'.'+(Math.floor(pos%4)+1);
+function mv(){const x=HW+pos*ppb,ph=$('#ph'),pm=$('#pm');if(ph)ph.style.left=x+'px';if(pm)pm.style.left=pos*ppb+'px';$('#tm').innerHTML=fmt(pos/bps())+'<small>'+fmt(endB()/bps())+'</small>';
  if(playing&&Date.now()-ut>2500&&x>ed.scrollLeft+ed.clientWidth-30)ed.scrollLeft=x-HW-60}
 
 /* ---------- RENDER ---------- */
@@ -168,12 +181,13 @@ function drawN(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums',f=document.creat
  L.append(f)}
 function render(){const sl=ed.scrollLeft,stp=ed.scrollTop,T=curTot=total(),W=T*ppb;ed.innerHTML='';
  const ct=document.createElement('div');ct.id='ct';ct.style.width=HW+W+'px';
- let mk='';for(let b=0;b<=T;b++){if(b%4==0)mk+=`<i style="left:${b*ppb}px">${b/4+1}</i>`;else if(ppb>=26)mk+=`<i class="tk" style="left:${b*ppb}px"></i>`}
- ct.innerHTML=`<div class="rl"><div class="rc"></div><div class="rm" style="width:${W}px">${mk}<div id="pm"></div></div></div>`;
- const rm=ct.querySelector('.rm'),setP=e=>{pos=Math.max(0,(e.clientX-rm.getBoundingClientRect().left)/ppb);rebase();mv()};
- rm.onpointerdown=e=>{rm.setPointerCapture(e.pointerId);D2=1;setP(e)};rm.onpointermove=e=>{if(D2)setP(e)};rm.onpointerup=()=>D2=0;
+ let mk='',ev=Math.max(1,Math.ceil(52/(ppb*4)));for(let b=0;b<=T;b++){if(b%(4*ev)==0){const q=Math.round(b/bps());mk+=`<i style="left:${b*ppb}px">${Math.floor(q/60)}:${String(q%60).padStart(2,'0')}</i>`}else if(ppb>=26)mk+=`<i class="tk" style="left:${b*ppb}px"></i>`}
+ const mini=document.body.classList.contains('mini');$('#rul').innerHTML=`<button class="rc" aria-label="Show or hide track panel">${mini?'»':'« Hide'}</button><div class="clip"><div class="rm" style="width:${W}px">${mk}<div id="pm"></div></div></div>`;
+ $('#rul .rc').onclick=side;
+ const rm=$('#rul .rm'),setP=e=>{pos=Math.max(0,(e.clientX-rm.getBoundingClientRect().left)/ppb);rebase();mv()};
+ rm.onpointerdown=e=>{rm.setPointerCapture(e.pointerId);D2=1;setP(e)};rm.onpointermove=e=>{if(D2)setP(e)};rm.onpointerup=rm.onpointercancel=()=>D2=0;
  for(const t of S.tracks){const R=rows(t),rh=RH(t),H=R.length*rh,dr=t.inst=='drums',row=document.createElement('div');row.className='row'+(t.id==S.sel?' sel':'');row.dataset.id=t.id;
-  row.innerHTML=`<div class="hd" style="height:${Math.min(H,240)}px"><select data-a="inst">${opts(t.inst)}</select><div class="bt">${dr?'':'<button data-a="dn" title="Octave down">▼</button><button data-a="up" title="Octave up">▲</button>'}<button data-a="mute" class="${t.mute?'on':''}" title="Mute">M</button><button data-a="all" title="Select all notes">All</button><button data-a="wipe" title="Clear this track's notes">🧹</button><button data-a="del" title="Delete track">✕</button></div></div>`;
+  row.innerHTML=`<div class="hd" style="height:${Math.min(H,240)}px"><button class="ic" data-a="side" title="Show track controls">${I[t.inst].n.split(' ')[0]}</button><select data-a="inst">${opts(t.inst)}</select><div class="bt">${dr?'':'<button data-a="dn" title="Octave down">▼</button><button data-a="up" title="Octave up">▲</button>'}<button data-a="mute" class="${t.mute?'on':''}" title="Mute">M</button><button data-a="all" title="Select all notes">All</button><button data-a="wipe" title="Clear this track's notes">🧹</button><button data-a="del" title="Delete track">✕</button></div></div>`;
   const L=document.createElement('div');L.className='lane';L.style.cssText=`width:${W}px;height:${H}px;background-size:${ppb}px 100%,${ppb*4}px 100%`;
   let bg='',h='<div class="ky">';R.forEach((m,i)=>{const top=i*rh,lab=dr?DR[m]:nm(m),c=dr?'':m%12==S.key?'tn':(S.scale=='all'&&[1,3,6,8,10].includes(m%12)?'bk':'');
    bg+=`<b class="${c}" style="top:${top}px;height:${rh}px"></b>`;h+=`<span style="top:${top}px;line-height:${rh}px">${lab}</span>`});
@@ -184,7 +198,9 @@ function render(){const sl=ed.scrollLeft,stp=ed.scrollTop,T=curTot=total(),W=T*p
    VS[k]=Math.max(0,ri(R,m,t.inst=='drums')*RH(t)-vp.clientHeight/2)}
   vp.scrollTop=VS[k]}
  sx();mv()}
-const VS={},sx=()=>ed.style.setProperty('--sx',ed.scrollLeft+'px');ed.addEventListener('scroll',sx,{passive:true});
+const VS={},sx=()=>{ed.style.setProperty('--sx',ed.scrollLeft+'px');const m=$('#rul .rm');if(m)m.style.transform=`translateX(${-ed.scrollLeft}px)`};
+function side(){document.body.classList.toggle('mini');HW=HWF();render()}
+ed.addEventListener('scroll',sx,{passive:true});
 function pick(id){S.sel=id;document.querySelectorAll('.row').forEach(r=>r.classList.toggle('sel',r.dataset.id==id))}
 
 function bind(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';
@@ -206,7 +222,7 @@ function bind(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';
   D=null;drawN(L,t);save();if(total()!=curTot)render()};
  L.onpointercancel=()=>{if(D&&D.mode=='new'&&D.n)t.notes=t.notes.filter(q=>q!==D.n);D=null;drawN(L,t)}}
 
-ed.addEventListener('click',e=>{const hd=e.target.closest('.hd');if(!hd)return;const t=S.tracks.find(x=>x.id==hd.parentNode.dataset.id);pick(t.id);const a=e.target.dataset.a;
+ed.addEventListener('click',e=>{const hd=e.target.closest('.hd');if(!hd)return;const t=S.tracks.find(x=>x.id==hd.parentNode.dataset.id);pick(t.id);const a=e.target.dataset.a;if(a=='side'){side();return}
  if(a=='all'){setMode('sel');SEL=new Set(t.notes.map(n=>n.id));selUI();return}
  if(a=='wipe'){if(!t.notes.length||!confirm('Clear all notes from this track?'))return;t.notes.forEach(n=>SEL.delete(n.id));t.notes=[];save();render();selUI();return}
  if(a=='up'||a=='dn'){const d=a=='up'?1:-1;if(Math.abs(t.oct+d)>2)return;t.oct+=d;t.notes.forEach(n=>n.p+=12*d);const k=t.id+t.inst;if(t.notes.length)VS[k]=Math.max(0,VS[k]-d*SC[S.scale].length*RH(t));else delete VS[k]}
@@ -287,9 +303,10 @@ function hum2drums(fr){const g=S.grid,b=bps(),out=[],seen={},mine=taught().lengt
 /* ---------- TEACH DRUM SOUNDS ---------- */
 let TC=null;
 function teachUI(msg){const m=$('#rcm');m.hidden=false;m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🥁 Teach your drum sounds</h3>
- <div style="color:var(--mu)">${msg||'Tap Record, then make that sound 4 times with a short gap between each. Teach at least 2 drums.'}</div>
- ${DR.map((n,i)=>`<div class="r"><span style="flex:1">${n} · ${KIT[i]?.length||0} saved</span><button data-rec="${i}" ${TC?'disabled':''} style="flex:none">⏺ Record</button><button data-clr="${i}" ${TC||!KIT[i]?'disabled':''} style="flex:none" aria-label="Clear ${n}">✕</button></div>`).join('')}
+ <div style="color:var(--mu)">${msg||'Tap Hear to play the original 4 times. Then tap Record and copy it 4 times with a short gap between each. Teach at least 2 drums.'}</div>
+ ${DR.map((n,i)=>`<div class="r"><span style="flex:1">${n} · ${KIT[i]?.length||0} saved</span><button data-hear="${i}" ${TC?'disabled':''} style="flex:none" aria-label="Hear ${n}">🔊 Hear</button><button data-rec="${i}" ${TC?'disabled':''} style="flex:none">⏺ Record</button><button data-clr="${i}" ${TC||!KIT[i]?'disabled':''} style="flex:none" aria-label="Clear ${n}">✕</button></div>`).join('')}
  <div class="r"><button data-done>Done</button></div></div>`;
+ m.querySelectorAll('[data-hear]').forEach(x=>x.onclick=()=>{ac();stop();for(let k=0;k<4;k++)note('drums',+x.dataset.hear,ctx.currentTime+.05+k*.6,.5,1)});
  m.querySelectorAll('[data-rec]').forEach(x=>x.onclick=()=>teach(+x.dataset.rec));
  m.querySelectorAll('[data-clr]').forEach(x=>x.onclick=()=>{delete KIT[x.dataset.clr];saveKit();teachUI()});
  m.querySelector('[data-done]').onclick=()=>{teachStop();m.hidden=true}}
@@ -420,28 +437,39 @@ $('#key').innerHTML=NM.map((n,i)=>`<option value="${i}">Key of ${n}</option>`).j
 function sync(){$('#key').value=S.key;$('#sc').value=S.scale;$('#gr').value=S.grid;$('#bpm').value=S.bpm;$('#sn').checked=S.snap;$('#zm').value=ppb;$('#lp').classList.toggle('on',!!S.loop)}sync();
 $('#key').onchange=e=>{S.key=+e.target.value;save();render()};$('#sc').onchange=e=>{S.scale=e.target.value;save();render()};
 $('#gr').onchange=e=>{S.grid=+e.target.value;save()};$('#sn').onchange=e=>{S.snap=e.target.checked;save()};
-$('#bpm').onchange=e=>{S.bpm=clamp(+e.target.value||100,50,220);e.target.value=S.bpm;rebase();save()};
+$('#bpm').onchange=e=>{S.bpm=clamp(+e.target.value||100,50,220);e.target.value=S.bpm;rebase();save();render()};
 $('#zm').oninput=e=>zoom(+e.target.value);$('#zi').onclick=()=>zoom(ppb*1.3);$('#zo').onclick=()=>zoom(ppb/1.3);
 $('#pl').onclick=play;$('#rw').onclick=()=>{pos=0;rebase();ed.scrollLeft=0;mv()};$('#rec').onclick=rec;$('#tch').onclick=()=>teachUI();
 $('#ff').onclick=()=>{pos=Math.max(0,...S.tracks.flatMap(t=>t.notes.map(n=>n.s+n.l)));rebase();mv();ed.scrollLeft=Math.max(0,pos*ppb-(ed.clientWidth-HW)/2)};
 $('#add').onclick=()=>{const t={id:uid(),inst:$('#ai').value,oct:0,mute:false,notes:[]};S.tracks.push(t);S.sel=t.id;save();render();ed.scrollTop=ed.scrollHeight};
-$('#hint').onclick=()=>$('#hint').remove();
 $('#lp').onclick=()=>{S.loop=!S.loop;$('#lp').classList.toggle('on',S.loop);save()};
 $('#clr').onclick=()=>{if(S.tracks.some(t=>t.notes.length)&&!confirm('Clear all notes from every track?'))return;stop();S.tracks.forEach(t=>t.notes=[]);pos=0;save();render()};
 $('#smp').onclick=()=>{if(S.tracks.some(t=>t.notes.length)&&!confirm('Replace your project with the sample song?'))return;stop();S=demo();pos=0;sync();save();render()};
-const MODES={place:'✏️ Place',del:'🧽 Delete',move:'✋ Move notes',sel:'⬚ Select'},mb=$('#mb'),sb=$('#sb'),mm=$('#mm');let hold=0,menuOpen=false,lastEdit='place';
-const closeMenu=()=>{mm.hidden=true;menuOpen=false};
-const setMode=m=>{mode=m;if(m!='nav'){lastEdit=m;mb.textContent=MODES[m]+' ▾'}sb.classList.toggle('on',m=='nav');mb.style.opacity=m=='nav'?.5:1;ed.dataset.m=m;ed.style.cursor=m=='del'?'not-allowed':'';if(m!='sel')SEL.clear();closeMenu();if(curTot){render();selUI()}};
-mm.innerHTML=Object.entries(MODES).map(([k,v])=>`<button data-m="${k}">${v}</button>`).join('');
-mb.onpointerdown=e=>{e.preventDefault();mb.setPointerCapture(e.pointerId);hold=setTimeout(()=>{hold=0;const r=mb.getBoundingClientRect();mm.style.left=Math.max(6,r.left)+'px';mm.style.top=r.bottom+6+'px';mm.hidden=false;menuOpen=true},350)};
-mb.onpointermove=e=>{if(!menuOpen)return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('#mm button');mm.querySelectorAll('button').forEach(x=>x.classList.toggle('hv',x===b))};
-mb.onpointerup=e=>{if(hold){clearTimeout(hold);hold=0;const k=Object.keys(MODES);setMode(mode=='nav'?lastEdit:k[(k.indexOf(mode)+1)%k.length]);return}
- if(menuOpen){const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('#mm button');if(b)setMode(b.dataset.m)}};
-mb.oncontextmenu=e=>e.preventDefault();
-mm.onclick=e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)};
-document.addEventListener('pointerdown',e=>{if(menuOpen&&!e.target.closest('#mm')&&e.target!==mb)closeMenu()});
+const ICON={place:'✏️',del:'🧽',move:'✋',sel:'⬚',nav:'↔️'},sh=$('#sh');
+const closeMenu=()=>sh.hidden=true;
+const openSheet=n=>{sh.hidden=false;sh.querySelectorAll('section').forEach(x=>x.hidden=x.id!='s-'+n)};
+const setMode=m=>{mode=m;$('#mi').textContent=ICON[m];sh.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m==m));ed.dataset.m=m;if(m!='sel')SEL.clear();closeMenu();if(curTot){render();selUI()}};
+$('#bar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)openSheet(b.dataset.s)});
+sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','add','smp','clr','xp','ff'].includes(b.id))closeMenu()};
 ['touchstart','touchmove','wheel'].forEach(v=>ed.addEventListener(v,()=>ut=Date.now(),{passive:true}));
-sb.onclick=()=>setMode(mode=='nav'?lastEdit:'nav');
+async function exportWav(){const end=endB();if(!S.tracks.some(t=>!t.mute&&t.notes.length))return st('Nothing to export: add or unmute some notes first');
+ ac();stop();st('Making your audio file…');const sr=ctx.sampleRate,off=new OfflineAudioContext(2,Math.ceil((end/bps()+3)*sr),sr),keep=[ctx,bus,comp,cv,nb];
+ try{ctx=off;graph();t0=.05;b0=0;sched(0,end+1)}finally{[ctx,bus,comp,cv,nb]=keep}
+ const a=await off.startRendering(),n=a.length,v=new DataView(new ArrayBuffer(44+n*4)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0))),u=(o,x)=>v.setUint32(o,x,true),h=(o,x)=>v.setUint16(o,x,true);
+ w(0,'RIFF');u(4,36+n*4);w(8,'WAVEfmt ');u(16,16);h(20,1);h(22,2);u(24,sr);u(28,sr*4);h(32,4);h(34,16);w(36,'data');u(40,n*4);
+ const L=a.getChannelData(0),Rt=a.getChannelData(1);for(let i=0;i<n;i++){v.setInt16(44+i*4,clamp(L[i],-1,1)*32767,true);v.setInt16(46+i*4,clamp(Rt[i],-1,1)*32767,true)}
+ const file=new File([v],'hum2song.wav',{type:'audio/wav'}),url=URL.createObjectURL(file),m=$('#rcm');st('');m.hidden=false;
+ m.innerHTML=`<div class="cd"><h3>Your song is ready</h3><audio controls src="${url}" style="width:100%"></audio><div class="r"><button id="dl" class="on">Download</button><button id="shr">Share</button><button id="xx">Close</button></div></div>`;
+ $('#dl').onclick=()=>{const x=document.createElement('a');x.href=url;x.download=file.name;document.body.append(x);x.click();x.remove()};
+ $('#shr').hidden=!navigator.canShare?.({files:[file]});$('#shr').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
+ $('#xx').onclick=()=>{m.hidden=true;URL.revokeObjectURL(url)}}
+$('#xp').onclick=exportWav;
+const de=document.documentElement;
+$('#fs').onclick=()=>{closeMenu();const f=de.requestFullscreen||de.webkitRequestFullscreen;if(!f)return st('On iPhone, use File → Install app for full screen');document.fullscreenElement||document.webkitFullscreenElement?(document.exitFullscreen||document.webkitExitFullscreen).call(document):f.call(de)};
+let dip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e});
+$('#ins').onclick=()=>{closeMenu();if(dip){dip.prompt();dip=null}else alert('iPhone: open in Safari, tap Share, then "Add to Home Screen".\nAndroid: open the Chrome menu, then "Install app" or "Add to Home screen".')};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(innerWidth<500)document.body.classList.add('mini');HW=HWF();
 setMode('place');
 render();
 </script></body></html>
