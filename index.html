@@ -50,7 +50,7 @@ button{cursor:pointer}button.on{background:var(--ac);color:#fff}
 .cd h3{margin:0;font-size:16px}.r{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}.cd .r button{flex:1}
 button:disabled{opacity:.4}
 #edbar[hidden]{display:none}
-body.editing :is(#rec,#rl,#tch,#myi,#ai,#add,#smp,#xp,label:has(#sn),.hd select,.hd [data-a=del],#hint){display:none}
+body.editing :is(#rec,#rl,#tch,#myi,#dls,#ai,#add,#smp,#xp,label:has(#sn),.hd select,.hd [data-a=del],#hint){display:none}
 .n.pick{outline:2px solid #fff;outline-offset:-1px;filter:brightness(1.3)}
 .box{position:absolute;border:1px dashed #fff;background:#fff2;pointer-events:none;z-index:5}
 #selbar[hidden]{display:none}
@@ -74,7 +74,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 <div id="sh" hidden>
 <section id="s-tool" hidden><h3>Tool</h3><button data-m="place">✏️ Place</button><button data-m="del">🧽 Delete</button><button data-m="move">✋ Move notes</button><button data-m="sel">⬚ Select</button><button data-m="nav" class="w">↔️ Scroll only</button></section>
 <section id="s-record" hidden><h3>Record</h3><button id="rec">🎤 Hum</button><button id="tch">🥁 Teach drums</button><button id="myi" class="w">🎙 My instruments</button><label class="w">Hum length<select id="rl"><option value="0">Free</option><option value="4">1 bar</option><option value="8">2 bars</option><option value="16">4 bars</option></select></label><label class="c w"><input type="checkbox" id="sn">Snap hum to key</label></section>
-<section id="s-song" hidden><h3>Song</h3><label>Key<select id="key"></select></label><label>Scale<select id="sc"><option value="maj">Major (happy)</option><option value="min">Minor (moody)</option><option value="pen">Pentatonic</option><option value="all">All notes</option></select></label><label>BPM<input id="bpm" type="number" min="50" max="220"></label><label>Grid<select id="gr"><option value="1">1/4</option><option value="0.5">1/8</option><option value="0.25">1/16</option></select></label><button id="lp">🔁 Loop</button><button id="ff">⏭ Go to end</button><label class="w">New track<select id="ai"></select></label><button id="add" class="w">＋ Add track</button></section>
+<section id="s-song" hidden><h3>Song</h3><label>Key<select id="key"></select></label><label>Scale<select id="sc"><option value="maj">Major (happy)</option><option value="min">Minor (moody)</option><option value="pen">Pentatonic</option><option value="all">All notes</option></select></label><label>BPM<input id="bpm" type="number" min="50" max="220"></label><label>Grid<select id="gr"><option value="1">1/4</option><option value="0.5">1/8</option><option value="0.25">1/16</option></select></label><button id="lp">🔁 Loop</button><button id="ff">⏭ Go to end</button><label class="w">New track<select id="ai"></select></label><button id="add" class="w">＋ Add track</button><button id="dls" class="w">🥁 Drum loops</button></section>
 <section id="s-view" hidden><h3>View</h3><button id="zo">− Zoom out</button><button id="zi">＋ Zoom in</button><input type="range" id="zm" min="10" max="160" class="w"><button id="fs" class="w">⛶ Full screen</button></section>
 <section id="s-file" hidden><h3>File</h3><button id="xp" class="w">⬇️ Export audio (WAV)</button><button id="ins" class="w">📲 Install app</button><button id="smp">Load sample</button><button id="clr">🗑 Clear all</button></section></div>
 <div id="edbar" class="tb" hidden><b style="flex:1">✏️ Editing your hum</b><button id="eno">Cancel</button><button id="eok" class="on">Done</button></div>
@@ -519,7 +519,7 @@ const closeMenu=()=>sh.hidden=true;
 const openSheet=n=>{sh.hidden=false;sh.querySelectorAll('section').forEach(x=>x.hidden=x.id!='s-'+n)};
 const setMode=m=>{mode=m;$('#mi').textContent=ICON[m];sh.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m==m));ed.dataset.m=m;if(m!='sel')SEL.clear();closeMenu();if(curTot){render();selUI()}};
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)openSheet(b.dataset.s)});
-sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','myi','add','smp','clr','xp','ff'].includes(b.id))closeMenu()};
+sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','myi','dls','add','smp','clr','xp','ff'].includes(b.id))closeMenu()};
 ['touchstart','touchmove','wheel'].forEach(v=>ed.addEventListener(v,()=>ut=Date.now(),{passive:true}));
 async function exportWav(){const end=endB();if(!S.tracks.some(t=>!t.mute&&t.notes.length))return st('Nothing to export: add or unmute some notes first');
  ac();stop();st('Making your audio file…');const sr=ctx.sampleRate,off=new OfflineAudioContext(2,Math.ceil((end/bps()+3)*sr),sr),keep=[ctx,bus,comp,cv,nb];
@@ -532,7 +532,47 @@ async function exportWav(){const end=endB();if(!S.tracks.some(t=>!t.mute&&t.note
  $('#dl').onclick=()=>{const x=document.createElement('a');x.href=url;x.download=file.name;document.body.append(x);x.click();x.remove()};
  $('#shr').hidden=!navigator.canShare?.({files:[file]});$('#shr').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
  $('#xx').onclick=()=>{m.hidden=true;URL.revokeObjectURL(url)}}
-$('#xp').onclick=exportWav;$('#myi').onclick=instUI;
+$('#xp').onclick=exportWav;
+/* ---------- DRUM LOOPS ---------- */
+// name, then 16 steps each for kick, snare, hat, open hat, tom, crash, splash
+const LOOPS={Intro:[
+['Count-in',,,'x...x...x...x...'],
+['Heartbeat','x..x....x..x....'],
+['Tom rise',,,'x.x.x.x.x.x.x.x.',,'........x.x.xxxx'],
+['Soft start','x.......x.......',,'..x...x...x...x.',,,,'x...............']],
+Verse:[
+['Basic rock','x.......x.x.....','....x.......x...','x.x.x.x.x.x.x.x.'],
+['Pop','x.....x.x.......','....x.......x...','x.x.x.x.x.x.x.x.'],
+['Boom bap','x......x..x.....','....x.......x...','x.x.x.x.x.x.x.x.'],
+['Lo-fi','x......x.x......','....x.......x..x','x.x...x.x.x...x.','......x.......x.'],
+['Trap','x......x..x.....','........x.......','x.x.x.x.x.xxx.xx'],
+['Funk','x.x.......x..x..','....x..x.x..x..x','xxxxxxxxxxxxxxxx'],
+['Reggaeton','x...x...x...x...','...x..x....x..x.','x.x.x.x.x.x.x.x.'],
+['Ballad','x.......x.......','........x.......','x...x...x...x...']],
+Chorus:[
+['Big chorus','x...x.x.x...x...','....x.......x...','..x.x.x.x.x.x.x.',,,'x...............'],
+['Disco','x...x...x...x...','....x.......x...','x...x...x...x...','..x...x...x...x.']],
+Fill:[
+['Snare roll','x.......x.......','x.x.x.x.xxxxxxxx'],
+['Tom fill','x...........x...','xx..........xxxx',,,'..xxxxxxxx......'],
+['Build-up','x...x...x.x.xxxx','....x...x.x.xxxx',,,,,'............x...']],
+Outro:[
+['Wind down','x.......x.......','....x.......x...','x...x...x...x...'],
+['Crash ending','x...x...x.......','....x...........',,,'......x.x.......','........x.......'],
+['Final hit','x...............',,,,,'x...............','x...............']]};
+const hitsOf=p=>p.slice(1).flatMap((row,d)=>[...(row||'')].flatMap((c,i)=>c=='x'?[{p:d,s:i/4,l:.25}]:[]));
+function loopsUI(msg){const m=$('#rcm'),all=Object.values(LOOPS).flat();m.hidden=false;
+ m.innerHTML=`<div class="cd" style="max-height:100%;overflow:auto"><h3>🥁 Drum loops</h3><div style="color:var(--mu)">${msg||'Each loop is 1 bar. Add places it at the playhead, then moves the playhead to the end.'}</div>
+ <label class="r">Repeat (bars) <input id="lr" type="number" min="1" max="64" value="${loopsUI.n||4}" style="width:80px"></label><label><input type="checkbox" id="lx" checked> Replace drums already there</label>
+ ${Object.entries(LOOPS).map(([g,l])=>`<b>${g}</b>`+l.map(p=>`<div class="r"><span style="flex:1">${p[0]}</span><button style="flex:none" data-h="${all.indexOf(p)}">▶</button><button style="flex:none" data-a="${all.indexOf(p)}">＋ Add</button></div>`).join('')).join('')}<button id="lq">Done</button></div>`;
+ $('#lq').onclick=()=>{silence();m.hidden=true};
+ m.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{ac();stop();silence();const t=ctx.currentTime+.1;for(let r=0;r<2;r++)for(const h of hitsOf(all[b.dataset.h]))note('drums',h.p,t+(r*4+h.s)/bps(),.25,.9)});
+ m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const p=all[b.dataset.a],n=loopsUI.n=clamp(Math.round(+$('#lr').value)||1,1,64),at=Math.floor(pos/4+1e-6)*4;stop();
+  let t=cur().inst=='drums'?cur():S.tracks.find(x=>x.inst=='drums');if(!t){t={id:uid(),inst:'drums',oct:0,mute:false,notes:[]};S.tracks.push(t)}
+  if($('#lx').checked)t.notes=t.notes.filter(q=>q.s<at||q.s>=at+n*4);
+  for(let r=0;r<n;r++)for(const h of hitsOf(p))if(!t.notes.some(q=>q.p==h.p&&q.s==at+r*4+h.s))t.notes.push({...h,id:uid(),s:at+r*4+h.s});
+  S.sel=t.id;pos=at+n*4;save();render();const top=m.firstChild.scrollTop;loopsUI('Added '+p[0]+' at bar '+(at/4+1)+' for '+n+' bars.');m.firstChild.scrollTop=top})}
+$('#dls').onclick=()=>loopsUI();$('#myi').onclick=instUI;
 const de=document.documentElement;
 $('#fs').onclick=()=>{closeMenu();const f=de.requestFullscreen||de.webkitRequestFullscreen;if(!f)return st('On iPhone, use File → Install app for full screen');document.fullscreenElement||document.webkitFullscreenElement?(document.exitFullscreen||document.webkitExitFullscreen).call(document):f.call(de)};
 let dip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e});
