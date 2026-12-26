@@ -54,7 +54,7 @@ body.editing :is(#rec,#rl,#tch,#myi,#myh,#dls,#mix,#ai,#add,#smp,#xp,label:has(#
 .n.pick{outline:2px solid #fff;outline-offset:-1px;filter:brightness(1.3)}
 .box{position:absolute;border:1px dashed #fff;background:#fff2;pointer-events:none;z-index:5}
 #selbar[hidden]{display:none}
-#ed[data-m=sel] .lane{touch-action:none}
+#ed[data-m=sel] .lane{touch-action:pan-x pan-y}
 html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 #bar{display:flex;gap:4px;padding:6px;background:var(--p);flex:none;align-items:stretch}
 #bar button{flex:1;min-width:0;height:48px;padding:2px;font-size:18px;line-height:1.1}
@@ -237,6 +237,14 @@ function side(){document.body.classList.toggle('mini');HW=HWF();render()}
 ed.addEventListener('scroll',sx,{passive:true});
 function pick(id){S.sel=id;document.querySelectorAll('.row').forEach(r=>r.classList.toggle('sel',r.dataset.id==id))}
 
+let EV,EF=null,EL,ER=0;
+function edgeStart(L,fn,e){EV={clientX:e.clientX,clientY:e.clientY};EF=fn;EL=L;if(!ER)ER=requestAnimationFrame(edgeTick)}
+const edgeStop=()=>EF=null;
+function edgeTick(){if(!EF||!EL.isConnected){ER=0;return}const vp=EL.parentNode,a=ed.getBoundingClientRect(),b=vp.getBoundingClientRect(),m=36,{clientX:x,clientY:y}=EV;
+ const dx=x>a.right-m?9:x<a.left+HW+m?-9:0,dy=y>Math.min(a.bottom,b.bottom)-m?6:y<Math.max(a.top,b.top)+m?-6:0;
+ if(dx>0&&ed.scrollLeft+ed.clientWidth>=ed.scrollWidth-20){const w=EL.offsetWidth+ppb*4;EL.style.width=vp.style.width=w+'px';$('#ct').style.width=HW+w+'px'}
+ if(dx)ed.scrollLeft+=dx;if(dy){const was=vp.scrollTop;vp.scrollTop+=dy;if(vp.scrollTop==was)ed.scrollTop+=dy}
+ if(dx||dy)EF(EV);ER=requestAnimationFrame(edgeTick)}
 function bind(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';
  const xy=e=>{const r=L.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]},row=y=>clamp(Math.floor(y/rh),0,R.length-1);
  const mk=(s,i)=>{const n={id:uid(),p:R[i],s,l:dr?.25:Math.max(S.grid,1)};t.notes.push(n);note(t.inst,n.p,0,.6,1,t.vol??1);return n};
@@ -246,16 +254,17 @@ function bind(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';
   document.querySelectorAll('.n.ed').forEach(q=>q.classList.remove('ed'));ACT=null;
   if(el){const n=t.notes.find(q=>q.id==el.dataset.id);ACT=n.id;note(t.inst,n.p,0,.5,1,t.vol??1);D={n,x0:x,y0:y,s0:n.s,l0:n.l,i0:ri(R,n.p,dr),mode:!dr&&x>(n.s+n.l)*ppb-Math.min(10,n.l*ppb/3)?'rs':'mv',moved:0};drawN(L,t)}
   else if(mode=='place')D={n:0,x0:x,y0:y,s:Math.floor(x/ppb/S.grid)*S.grid,i:row(y),mode:'new',moved:0}};
- L.onpointermove=e=>{if(!D)return;if(D.mode=='del'){delAt(e);return}const[x,y]=xy(e),g=S.grid;if(Math.abs(x-D.x0)>6||Math.abs(y-D.y0)>6)D.moved=1;if(!D.moved)return;
+ const mvN=e=>{if(!D)return;if(D.mode=='del'){delAt(e);return}const[x,y]=xy(e),g=S.grid;if(Math.abs(x-D.x0)>6||Math.abs(y-D.y0)>6)D.moved=1;if(!D.moved)return;
   if(D.mode=='new'){if(!D.n)D.n=mk(D.s,D.i);if(!dr)D.n.l=Math.max(g,Math.round((x/ppb-D.n.s)/g)*g)}
   else if(D.mode=='rs')D.n.l=Math.max(g,Math.round((D.l0+(x-D.x0)/ppb)/g)*g);
   else{D.n.s=Math.max(0,Math.round((D.s0+(x-D.x0)/ppb)/g)*g);const i=clamp(D.i0+Math.round((y-D.y0)/rh),0,R.length-1);if(R[i]!=D.n.p){D.n.p=R[i];note(t.inst,R[i],0,.4,1,t.vol??1)}}
   drawN(L,t)};
- L.onpointerup=()=>{if(!D)return;if(D.mode=='del'){D=null;save();if(total()!=curTot)render();return}
+ L.onpointermove=e=>{mvN(e);if(D&&D.moved&&D.mode!='del')edgeStart(L,mvN,e)};
+ L.onpointerup=()=>{edgeStop();if(!D)return;if(D.mode=='del'){D=null;save();if(total()!=curTot)render();return}
   if(!D.moved){if(D.mode=='new')D.n=mk(D.s,D.i)}
   if(D.n&&(D.moved||D.mode=='new')){ACT=D.n.id;overlap(t,[D.n])}
   D=null;drawN(L,t);save();if(total()!=curTot)render()};
- L.onpointercancel=()=>{if(D&&D.mode=='new'&&D.n)t.notes=t.notes.filter(q=>q!==D.n);D=null;drawN(L,t)}}
+ L.onpointercancel=()=>{edgeStop();if(D&&D.mode=='new'&&D.n)t.notes=t.notes.filter(q=>q!==D.n);D=null;drawN(L,t)}}
 
 ed.addEventListener('click',e=>{const hd=e.target.closest('.hd');if(!hd)return;const t=S.tracks.find(x=>x.id==hd.parentNode.dataset.id);pick(t.id);const a=e.target.dataset.a;if(a=='side'){side();return}if(a=='vol')return mixUI();
  if(a=='all'){if(allOn(t))return setMode(prevMode);if(!t.notes.length)return st('This track has no notes to select');st('');setMode('sel');SEL=new Set(t.notes.map(n=>n.id));selUI();return}
@@ -277,24 +286,28 @@ const picked=()=>S.tracks.flatMap(t=>t.notes.filter(n=>SEL.has(n.id)));
 const allOn=t=>mode=='sel'&&t.notes.length>0&&t.notes.every(n=>SEL.has(n.id));
 function markAll(){for(const t of S.tracks){const b=document.querySelector(`.row[data-id="${t.id}"] [data-a=all]`);if(!b)continue;const on=allOn(t);b.textContent=on?'Cancel':'All';b.title=on?'Deselect and close':'Select all notes';b.classList.toggle('on',on)}}
 function selUI(){markAll();S.tracks.forEach(t=>{const L=document.querySelector(`.row[data-id="${t.id}"] .lane`);if(L)drawN(L,t)});
- const n=picked().length;$('#selbar').hidden=mode!='sel';$('#sc0').textContent=n?n+' selected':'Tap notes or drag a box';
+ const n=picked().length;$('#selbar').hidden=mode!='sel';$('#sc0').textContent=n?n+' selected':'Tap notes, or hold then drag a box';
  $('#selbar').querySelectorAll('[data-x]').forEach(b=>b.disabled=!n&&b.dataset.x!='none')}
-function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null;
+function bindSel(L,t){const R=rows(t),rh=RH(t),dr=t.inst=='drums';let d=null,hold=0,hx=0,hy=0;
+ L.addEventListener('touchmove',e=>{if(d)e.preventDefault()},{passive:false});
+ const fresh=()=>{if(t.notes.every(n=>!SEL.has(n.id)))SEL.clear()};
  const xy=e=>{const r=L.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
  L.addEventListener('pointerdown',e=>{if(mode!='sel')return;ac();pick(t.id);const[x,y]=xy(e),el=e.target.closest('.n');L.setPointerCapture(e.pointerId);
-  if(t.notes.every(n=>!SEL.has(n.id)))SEL.clear();
-  if(el){const id=el.dataset.id,n=t.notes.find(q=>q.id==id),had=SEL.has(n.id);SEL.add(n.id);
+  clearTimeout(hold);
+  if(el){fresh();const id=el.dataset.id,n=t.notes.find(q=>q.id==id),had=SEL.has(n.id);SEL.add(n.id);
    d={x,y,id:n.id,had,moved:0,set:t.notes.filter(q=>SEL.has(q.id)).map(q=>({n:q,s:q.s,p:q.p,i:ri(R,q.p,dr)}))}}
-  else{const box=document.createElement('div');box.className='box';L.append(box);d={x,y,box,base:new Set(SEL),moved:0}}
+  else{const start=()=>{fresh();const box=document.createElement('div');box.className='box';L.append(box);d={x,y,box,base:new Set(SEL),moved:0};selUI()};
+   if(e.pointerType!='touch')start();else{hx=e.clientX;hy=e.clientY;hold=setTimeout(()=>{start();navigator.vibrate?.(15)},300)}}
   selUI()});
- L.addEventListener('pointermove',e=>{if(!d)return;const[x,y]=xy(e);if(Math.abs(x-d.x)>6||Math.abs(y-d.y)>6)d.moved=1;if(!d.moved)return;
+ const mvS=e=>{if(!d)return;const[x,y]=xy(e);if(Math.abs(x-d.x)>6||Math.abs(y-d.y)>6)d.moved=1;if(!d.moved)return;
   if(d.box){const l=Math.min(x,d.x),r=Math.max(x,d.x),a=Math.min(y,d.y),b=Math.max(y,d.y);
    SEL=new Set(d.base);for(const n of t.notes){const nx=n.s*ppb,w=Math.max(8,(dr?.25:n.l)*ppb),ny=ri(R,n.p,dr)*rh;if(nx<r&&nx+w>l&&ny<b&&ny+rh>a)SEL.add(n.id)}
    selUI();d.box.style.cssText=`left:${l}px;top:${a}px;width:${r-l}px;height:${b-a}px`;L.append(d.box)}
   else{const g=S.grid,ds=Math.max(Math.round((x-d.x)/ppb/g)*g,-Math.min(...d.set.map(o=>o.s))),
     di=clamp(Math.round((y-d.y)/rh),-Math.min(...d.set.map(o=>o.i)),R.length-1-Math.max(...d.set.map(o=>o.i)));
-   d.set.forEach(o=>{o.n.s=o.s+ds;o.n.p=di?R[o.i+di]:o.p});drawN(L,t)}});
- const end=()=>{if(!d)return;d.box?.remove();if(!d.box&&!d.moved&&d.had)SEL.delete(d.id);const moved=!d.box&&d.moved;d=null;
+   d.set.forEach(o=>{o.n.s=o.s+ds;o.n.p=di?R[o.i+di]:o.p});drawN(L,t)}};
+ L.addEventListener('pointermove',e=>{if(!d){if(Math.hypot(e.clientX-hx,e.clientY-hy)>8)clearTimeout(hold);return}mvS(e);if(d.moved)edgeStart(L,mvS,e)});
+ const end=()=>{clearTimeout(hold);edgeStop();if(!d)return;d.box?.remove();if(!d.box&&!d.moved&&d.had)SEL.delete(d.id);const moved=!d.box&&d.moved;d=null;
   if(moved){overlap(t,t.notes.filter(n=>SEL.has(n.id)));drawN(L,t);save();if(total()!=curTot)render()}selUI()};
  L.addEventListener('pointerup',end);L.addEventListener('pointercancel',end)}
 $('#selbar').onclick=e=>{const x=e.target.dataset.x;if(!x)return;let msg='';
