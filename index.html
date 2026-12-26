@@ -396,12 +396,21 @@ const b64=u=>{let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode(..
 async function ghGet(path,accept){const r=await api(path,{accept});if(r.status==404)return null;if(!r.ok)throw Error('GitHub error '+r.status);return r.json()}
 async function ghWrite(path,bytes){const old=await ghGet(path,'application/vnd.github.object+json');if(!bytes&&!old)return;const r=await api(path,{method:bytes?'PUT':'DELETE',body:JSON.stringify({message:(bytes?'Save ':'Delete ')+path,sha:old?.sha,content:bytes?b64(bytes):undefined})});if(!r.ok)throw Error('GitHub error '+r.status)}
 let ghQ=Promise.resolve();const MINE={};
+// progress cards for saving and exporting
+function Prog(title,onCancel){let box=$('#prog');if(!box){document.head.insertAdjacentHTML('beforeend','<style>#prog{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9999;max-width:420px;margin:auto;display:grid;gap:6px;pointer-events:none}.pg{background:#1d1f27;color:#fff;border:1px solid #ffffff33;border-radius:10px;padding:8px 12px;font:14px system-ui;box-shadow:0 4px 16px #0008}.pg b{float:right;margin-left:8px}.pg button{pointer-events:auto;margin-top:8px;width:100%}.pg progress{display:block;width:100%;height:8px;margin-top:6px;accent-color:#6c8cff}.pg.busy progress{animation:pgb .8s ease-in-out infinite alternate}@keyframes pgb{to{opacity:.45}}</style>');box=document.createElement('div');box.id='prog';box.setAttribute('role','status');document.body.append(box)}
+ const el=document.createElement('div');el.className='pg busy';el.innerHTML='<b></b><span></span><progress max="100" value="0"></progress>';box.append(el);let x;if(onCancel){x=document.createElement('button');x.textContent='✕ Cancel export';x.onclick=()=>{el.remove();onCancel()};el.append(x)}
+ const set=(f,t)=>{el.querySelector('progress').value=f*100;el.querySelector('b').textContent=Math.round(f*100)+'%';el.querySelector('span').textContent=t?title+': '+t:title};
+ const end=(t,f,ms)=>{x?.remove();el.classList.remove('busy');set(f,t);setTimeout(()=>el.remove(),ms)};set(0);
+ return{set,done:t=>end(t||'Done ✓',1,3000),fail:t=>end(t||'Failed',0,7000),close:()=>el.remove()}}
+// lets the screen repaint before heavy work
+const paint=()=>new Promise(r=>setTimeout(r,30));
 const ghSay=m=>{ghMsg=m;const e=$('#ghs');if(e)e.textContent=m};
-function ghSync(dir,name,wav,meta){if(!GH.repo||!GH.token){ghSay('Saved on this phone only. Connect GitHub in Teach drums to back it up.');return Promise.resolve(false)}
- ghSay('Saving to GitHub…');return ghQ=ghQ.then(async()=>{await ghWrite(`${dir}/${name}.wav`,wav);await ghWrite(`${dir}/${name}.json`,wav?new TextEncoder().encode(JSON.stringify(meta)):null);ghSay(wav?'Saved to GitHub ✓':'Removed from GitHub ✓');return true}).catch(e=>{ghSay('GitHub save failed: '+e.message+'. Check the repo and token.');return false})}
+function ghSync(dir,name,wav,meta,job){const own=!job;job=job||Prog(wav?'Saving sound':'Removing sound');
+ if(!GH.repo||!GH.token){ghSay('Saved on this phone only. Connect GitHub in Teach drums to back it up.');job.done(wav?'Saved on this phone only ✓':'Removed from this phone ✓');return Promise.resolve(false)}
+ ghSay('Saving to GitHub…');job.set(own?.1:.35,'Waiting for GitHub…');return ghQ=ghQ.then(async()=>{job.set(own?.25:.45,wav?'Uploading audio…':'Removing audio…');await ghWrite(`${dir}/${name}.wav`,wav);job.set(own?.7:.65,'Updating details…');await ghWrite(`${dir}/${name}.json`,wav?new TextEncoder().encode(JSON.stringify(meta)):null);ghSay(wav?'Saved to GitHub ✓':'Removed from GitHub ✓');if(own)job.done(wav?'Saved to GitHub ✓':'Removed from GitHub ✓');return true}).catch(e=>{ghSay('GitHub save failed: '+e.message+'. Check the repo and token.');job.fail('GitHub failed, kept on this phone only');return false})}
 async function local(key,bytes){try{const c=await caches.open('h2s-snd'),u='snd/'+key;if(bytes===undefined){const r=await c.match(u);return r?new Uint8Array(await r.arrayBuffer()):null}bytes?await c.put(u,new Response(bytes)):await c.delete(u)}catch{return null}}
 async function getWav(dir,name){const k=dir+'/'+name;let b=MINE[k]||await local(k);if(!b){if(!GH.repo)return null;const r=await api(k+'.wav',{accept:'application/vnd.github.raw+json'});if(r.status==404)return null;if(!r.ok)throw Error('GitHub error '+r.status);b=new Uint8Array(await r.arrayBuffer());local(k,b)}return MINE[k]=b}
-function putWav(dir,name,wav,meta){const k=dir+'/'+name;if(wav)MINE[k]=wav;else delete MINE[k];local(k,wav);return ghSync(dir,name,wav,meta)}
+function putWav(dir,name,wav,meta,job){const k=dir+'/'+name;if(wav)MINE[k]=wav;else delete MINE[k];local(k,wav);return ghSync(dir,name,wav,meta,job)}
 async function ghLoad(){if(!GH.repo)return;try{const list=await ghGet('drums');let n=0;for(let i=0;i<DR.length;i++){if(!list?.some(f=>f.name==slug(i)+'.json'))continue;const f=await ghGet(`drums/${slug(i)}.json`);KIT[i]=JSON.parse(atob(f.content));delete MINE['drums/'+slug(i)];await local('drums/'+slug(i),null);n++}saveKit();ghSay('Loaded '+n+' drums from GitHub')}catch(e){ghSay('Could not load from GitHub: '+e.message)}}
 const decode=b=>ac().decodeAudioData(b.slice().buffer);
 let PV=null,pvId=0;
@@ -634,17 +643,19 @@ const setMode=m=>{mode=m;if(m!='sel')prevMode=m;$('#mi').textContent=ICON[m];sh.
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)openSheet(b.dataset.s)});
 sh.onclick=e=>{if(e.target===sh)return closeMenu();const b=e.target.closest('button');if(!b)return;if(b.dataset.m)setMode(b.dataset.m);else if(['rec','tch','myi','myh','dls','tls','tll','mix','add','smp','clr','xp','ff'].includes(b.id))closeMenu()};
 ['touchstart','touchmove','wheel'].forEach(v=>ed.addEventListener(v,()=>ut=Date.now(),{passive:true}));
-async function exportWav(){const end=endB();if(!S.tracks.some(t=>!t.mute&&t.notes.length))return st('Nothing to export: add or unmute some notes first');
- ac();stop();st('Making your audio file…');const sr=ctx.sampleRate,off=new OfflineAudioContext(2,Math.ceil((end/bps()+3)*sr),sr),keep=[ctx,bus,comp,cv,nb];
+let exporting=false;
+async function exportWav(){if(exporting)return;const end=endB();if(!S.tracks.some(t=>!t.mute&&t.notes.length))return st('Nothing to export: add or unmute some notes first');
+ ac();stop();exporting=true;let cancelled=false,quit;const job=Prog('Exporting WAV',()=>{cancelled=true;exporting=false;quit?.();Prog('Export').done('Cancelled')});try{job.set(.1,'Preparing…');await paint();if(cancelled)return;const sr=ctx.sampleRate,off=new OfflineAudioContext(2,Math.ceil((end/bps()+3)*sr),sr),keep=[ctx,bus,comp,cv,nb];
  try{ctx=off;graph();t0=.05;b0=0;sched(0,end+1)}finally{[ctx,bus,comp,cv,nb]=keep}
- const a=await off.startRendering(),n=a.length,v=new DataView(new ArrayBuffer(44+n*4)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0))),u=(o,x)=>v.setUint32(o,x,true),h=(o,x)=>v.setUint16(o,x,true);
+ job.set(.3,'Rendering audio…');const a=await Promise.race([off.startRendering(),new Promise(r=>quit=()=>r(null))]);if(cancelled)return;const n=a.length,v=new DataView(new ArrayBuffer(44+n*4)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0))),u=(o,x)=>v.setUint32(o,x,true),h=(o,x)=>v.setUint16(o,x,true);
  w(0,'RIFF');u(4,36+n*4);w(8,'WAVEfmt ');u(16,16);h(20,1);h(22,2);u(24,sr);u(28,sr*4);h(32,4);h(34,16);w(36,'data');u(40,n*4);
- const L=a.getChannelData(0),Rt=a.getChannelData(1);for(let i=0;i<n;i++){v.setInt16(44+i*4,clamp(L[i],-1,1)*32767,true);v.setInt16(46+i*4,clamp(Rt[i],-1,1)*32767,true)}
- const file=new File([v],'hum2song.wav',{type:'audio/wav'}),url=URL.createObjectURL(file),m=$('#rcm');st('');m.hidden=false;
- m.innerHTML=`<div class="cd"><h3>Your song is ready</h3><audio controls src="${url}" style="width:100%"></audio><div class="r"><button id="dl" class="on">Download</button><button id="shr">Share</button><button id="xx">Close</button></div></div>`;
- $('#dl').onclick=()=>{const x=document.createElement('a');x.href=url;x.download=file.name;document.body.append(x);x.click();x.remove()};
+ const L=a.getChannelData(0),Rt=a.getChannelData(1);for(let i=0;i<n;i++){if(i%131072==0){job.set(.6+.4*i/n,'Writing file…');await paint();if(cancelled)return}v.setInt16(44+i*4,clamp(L[i],-1,1)*32767,true);v.setInt16(46+i*4,clamp(Rt[i],-1,1)*32767,true)}
+ const file=new File([v],'hum2song.wav',{type:'audio/wav'}),url=URL.createObjectURL(file),m=$('#rcm');job.done('Ready to download ✓');m.hidden=false;
+ m.innerHTML=`<div class="cd"><h3>Your song is ready</h3><audio controls src="${url}" style="width:100%"></audio><div class="r"><button id="stp">⏹ Stop</button><button id="dl" class="on">Download</button><button id="shr">Share</button><button id="xx">Close</button></div></div>`;
+ $('#dl').onclick=()=>{const x=document.createElement('a');x.href=url;x.download=file.name;document.body.append(x);x.click();x.remove();Prog('Download').done('Sent to your browser ✓')};
  $('#shr').hidden=!navigator.canShare?.({files:[file]});$('#shr').onclick=()=>navigator.share({files:[file]}).catch(()=>{});
- $('#xx').onclick=()=>{m.hidden=true;URL.revokeObjectURL(url)}}
+ const au=m.querySelector('audio');$('#stp').onclick=()=>{au.pause();au.currentTime=0};
+ $('#xx').onclick=()=>{au.pause();au.removeAttribute('src');au.load();m.innerHTML='';m.hidden=true;URL.revokeObjectURL(url)}}catch(e){job.fail(e.message)}finally{if(!cancelled)exporting=false}}
 $('#xp').onclick=exportWav;
 /* ---------- DRUM LOOPS ---------- */
 // name, then 16 steps each for kick, snare, hat, open hat, tom, crash, splash
@@ -702,11 +713,12 @@ async function renderNotes(inst,notes){ac();const sr=ctx.sampleRate,end=notes.re
  return(await off.startRendering()).getChannelData(0)}
 async function saveHum(){const name=prompt('Name this hum',"My hum "+(Object.keys(HM).length+1));if(!name||!G)return;
  const id='h_'+uid(),inst=G.inst,pcm=G.pcm,meta={name:name.trim().slice(0,30),inst,bpm:S.bpm,notes:dn().out,period:dn().L};ghSay('Saving…');
- try{const sr=ctx.sampleRate,fin=half(await renderNotes(inst,meta.notes),sr);HM[id]=meta;saveHM();
-  MINE['hums/'+id+'-final']=fin;await local('hums/'+id+'-final',fin);
-  if(!await putWav('hums',id,half(pcm,sr),meta))return;
-  await(ghQ=ghQ.then(()=>ghWrite(`hums/${id}-final.wav`,fin)));HM[id].gh=true;saveHM();ghSay('Recording and finished audio saved to GitHub ✓')}
- catch(e){ghQ=Promise.resolve();ghSay('Save problem: '+e.message)}}
+ const job=Prog('Saving hum');
+ try{job.set(.1,'Rendering audio…');await paint();const sr=ctx.sampleRate,fin=half(await renderNotes(inst,meta.notes),sr);HM[id]=meta;saveHM();
+  job.set(.3,'Saving on this phone…');MINE['hums/'+id+'-final']=fin;await local('hums/'+id+'-final',fin);
+  if(!await putWav('hums',id,half(pcm,sr),meta,job))return;
+  job.set(.8,'Uploading finished audio…');await(ghQ=ghQ.then(()=>ghWrite(`hums/${id}-final.wav`,fin)));HM[id].gh=true;saveHM();ghSay('Recording and finished audio saved to GitHub ✓');job.done('Saved to GitHub ✓')}
+ catch(e){ghQ=Promise.resolve();ghSay('Save problem: '+e.message);job.fail('Save problem: '+e.message)}}
 async function hmLoad(){if(!GH.repo)return;try{const list=await ghGet('hums');if(!list&&!await ghGet(''))return;const ids=(list||[]).filter(f=>f.name.endsWith('.json')).map(f=>f.name.slice(0,-5));
  for(const id of ids){const f=await ghGet(`hums/${id}.json`);HM[id]={...JSON.parse(new TextDecoder().decode(unb64(f.content))),gh:true}}
  for(const id in HM)if(HM[id].gh&&!ids.includes(id))delete HM[id];saveHM()}catch(e){ghSay('Could not load hums: '+e.message)}}
@@ -717,10 +729,12 @@ function humsUI(){const m=$('#rcm');m.hidden=false;
  on('p',async k=>{try{ac();stopPreview();const my=pvId;const b=await getWav('hums',k);if(!b)return ghSay('Audio not found.');const a=await decode(b),h=HM[k.replace('-final','')];if(my==pvId)playBuf(a.getChannelData(0),a.sampleRate,k.endsWith('-final')&&h?.notes.some(n=>n.r)?.05+h.period*60/h.bpm:0)}catch(e){ghSay('Could not play: '+e.message)}});
  on('a',id=>{const h=HM[id],inst=I[h.inst]?h.inst:'piano',at=Math.round(pos/S.grid)*S.grid,t={id:uid(),inst,oct:0,mute:false,notes:[]},g=uid();t.notes=h.notes.map(n=>({...n,id:uid(),s:n.s+at,g,gn:h.name,c:n.r||0,per:h.period}));S.tracks.push(t);S.sel=t.id;save();render();m.hidden=true;ed.scrollTop=ed.scrollHeight});
  on('n',id=>{const v=prompt('New name',HM[id].name);if(!v)return;HM[id].name=v.trim().slice(0,30);saveHM();humsUI();const{gh,...meta}=HM[id];
-  if(GH.token)ghQ=ghQ.then(()=>ghWrite(`hums/${id}.json`,new TextEncoder().encode(JSON.stringify(meta)))).catch(e=>ghSay('Rename failed on GitHub: '+e.message))});
+  const job=Prog('Renaming hum');if(!GH.token)return job.done('Saved on this phone ✓');job.set(.3,'Updating GitHub…');ghQ=ghQ.then(()=>ghWrite(`hums/${id}.json`,new TextEncoder().encode(JSON.stringify(meta)))).then(()=>job.done('Saved to GitHub ✓')).catch(e=>{ghSay('Rename failed on GitHub: '+e.message);job.fail('GitHub rename failed')})});
  on('d',id=>{if(!confirm('Delete '+HM[id].name+' and its audio?'))return;delete HM[id];saveHM();putWav('hums',id,null);delete MINE['hums/'+id+'-final'];local('hums/'+id+'-final',null);
-  if(GH.token)ghQ=ghQ.then(()=>ghWrite(`hums/${id}-final.wav`,null)).catch(e=>ghSay('Delete failed on GitHub: '+e.message));humsUI()})}
+  if(GH.token){const job=Prog('Removing finished audio');job.set(.3,'Updating GitHub…');ghQ=ghQ.then(()=>ghWrite(`hums/${id}-final.wav`,null)).then(()=>job.done('Removed ✓')).catch(e=>{ghSay('Delete failed on GitHub: '+e.message);job.fail('GitHub delete failed')})}humsUI()})}
 $('#myh').onclick=humsUI;
+const hush=()=>{stop();stopPreview()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});addEventListener('pagehide',hush);
 // closing a popup cuts its audio; the export player also cuts any other preview
 new MutationObserver(()=>{if($('#rcm').hidden)stopPreview()}).observe($('#rcm'),{attributes:true,attributeFilter:['hidden']});
 $('#rcm').addEventListener('play',()=>{stop();pvId++;if(PV){PV.stop();PV=null}if(ctx)silence()},true);
@@ -738,16 +752,16 @@ refreshI();function travel(d){if(ht)commit();const n=hi+d;if(n<0||n>=H.length)re
 const ghReady=()=>{if(GH.repo&&GH.token)return true;alert('Connect GitHub first: Record → Teach drums → GitHub folder.');return false};
 $('#tls').onclick=async()=>{if(!ghReady())return;const name=prompt('Save timeline as',S.name||'My song');if(!name)return;
  const file=name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'song',path=`timelines/${file}.json`;
- try{st('Saving timeline…');if(await ghGet(path,'application/vnd.github.object+json')&&!confirm('"'+file+'" already exists. Replace it?'))return st('');
-  S.name=name.trim();save();const data=new TextEncoder().encode(JSON.stringify(S));await(ghQ=ghQ.catch(()=>{}).then(()=>ghWrite(path,data)));st('Timeline saved to GitHub ✓');setTimeout(()=>st(''),4000)}
- catch(e){st('Could not save timeline: '+e.message)}};
+ let job;try{st('Checking GitHub…');if(await ghGet(path,'application/vnd.github.object+json')&&!confirm('"'+file+'" already exists. Replace it?'))return st('');
+  st('');job=Prog('Saving timeline');job.set(.3,'Uploading…');S.name=name.trim();save();const data=new TextEncoder().encode(JSON.stringify(S));await(ghQ=ghQ.catch(()=>{}).then(()=>ghWrite(path,data)));job.done('Saved to GitHub ✓')}
+ catch(e){st('Could not save timeline: '+e.message);job?.fail(e.message)}};
 async function timelinesUI(){if(!ghReady())return;const m=$('#rcm'),show=h=>{m.hidden=false;m.innerHTML=`<div class="cd"><h3>📂 My timelines</h3>${h}<button id="tq">Done</button></div>`;$('#tq').onclick=()=>m.hidden=true};
  show('<div>Loading…</div>');
  try{const names=((await ghGet('timelines'))||[]).filter(f=>f.name.endsWith('.json')).map(f=>f.name.slice(0,-5));if(m.hidden)return;
   show(names.map(n=>`<div class="r"><span style="flex:1 0 100%">${esc(n)}</span><button data-o="${esc(n)}">Open</button><button data-d="${esc(n)}">🗑 Delete</button></div>`).join('')||'<div>No saved timelines yet.</div>');
   m.querySelectorAll('[data-o]').forEach(b=>b.onclick=async()=>{try{const r=await api(`timelines/${encodeURIComponent(b.dataset.o)}.json`,{accept:'application/vnd.github.raw+json'});if(!r.ok)throw Error('GitHub error '+r.status);const v=await r.json();if(!v.tracks?.length)throw Error('not a timeline file');
    if(!confirm('Replace what is on your timeline with "'+b.dataset.o+'"?'))return;stop();commit();await ciLoad();S=v;for(const t of S.tracks)if(!I[t.inst])t.inst='piano';pos=0;SEL.clear();sync();render();selUI();save();m.hidden=true}catch(e){alert('Could not open: '+e.message)}});
-  m.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete "'+b.dataset.d+'" from GitHub?'))return;try{await(ghQ=ghQ.catch(()=>{}).then(()=>ghWrite(`timelines/${b.dataset.d}.json`,null)));timelinesUI()}catch(e){alert('Could not delete: '+e.message)}})}
+  m.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete "'+b.dataset.d+'" from GitHub?'))return;const job=Prog('Deleting timeline');job.set(.3,'Removing from GitHub…');try{await(ghQ=ghQ.catch(()=>{}).then(()=>ghWrite(`timelines/${b.dataset.d}.json`,null)));job.done('Deleted ✓');timelinesUI()}catch(e){job.fail(e.message);alert('Could not delete: '+e.message)}})}
  catch(e){show('<div>Could not load: '+esc(e.message)+'</div>')}}
 $('#tll').onclick=timelinesUI;
 $('#un').onclick=()=>travel(-1);$('#re2').onclick=()=>travel(1);
