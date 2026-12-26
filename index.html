@@ -86,7 +86,7 @@ html,body{height:100dvh}:root{--hw:132px}body.mini{--hw:44px}
 const $=s=>document.querySelector(s),ed=$('#ed'),HWF=()=>document.body.classList.contains('mini')?44:132;let HW=132;
 const NM=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const SC={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10],pen:[0,2,4,7,9],all:[0,1,2,3,4,5,6,7,8,9,10,11]};
-const I={piano:{n:'🎹 Piano',lo:48,hi:72,c:'#5ab0ff'},guitar:{n:'🎸 Guitar',lo:40,hi:64,c:'#ffb340'},violin:{n:'🎻 Violin',lo:55,hi:79,c:'#c77dff'},bass:{n:'🎸 Bass',lo:28,hi:52,c:'#4cd68a'},drums:{n:'🥁 Drums',c:'#ff6b6b'}};
+const I={piano:{n:'🎹 Piano',lo:48,hi:72,c:'#5ab0ff'},guitar:{n:'🎸 Electric guitar',lo:40,hi:64,c:'#ffb340'},violin:{n:'🎻 Violin',lo:55,hi:79,c:'#c77dff'},bass:{n:'🎸 Electric bass',lo:28,hi:52,c:'#4cd68a'},drums:{n:'🥁 Drums',c:'#ff6b6b'}};
 const DR=['Kick','Snare','Hi-hat','Open hat','Tom','Crash','Splash'],DO=[5,6,2,3,4,1,0];
 const uid=()=>Math.random().toString(36).slice(2,8),mtof=m=>440*2**((m-69)/12),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const nm=m=>NM[m%12]+(Math.floor(m/12)-1);
@@ -157,12 +157,44 @@ function drums(p,t,d,v){if(p==0){tn(t,150,45,.95*v,.4);nz(t,3000,'lowpass',.3*v,
  else tn(t,230,110,.8*v,.45)}
 const IN={piano,violin,drums,guitar:(...a)=>pluck(...a,0),bass:(...a)=>pluck(...a,1)};
 const RNG={piano:[28,96],guitar:[40,84],violin:[55,91],bass:[28,60]};
+/* ---------- EXTRA INSTRUMENTS ---------- */
+// plucked strings with a picked position and wooden body resonances
+function string(o){return(m,t,d,v)=>{const sr=ctx.sampleRate,f=mtof(m),key=o.k+m;let c=KS[key];
+ if(!c){const N=Math.max(4,Math.round(sr/f-.5)),b=ctx.createBuffer(1,sr*3|0,sr),y=b.getChannelData(0),e=new Float32Array(N),P=Math.max(1,N/5|0);let p=0,mx=0;
+  for(let i=0;i<N;i++){p=p*(1-o.a)+(Math.random()*2-1)*o.a;e[i]=p}for(let i=0;i<N;i++)y[i]=e[i]-e[(i+P)%N];
+  for(let i=N;i<y.length;i++)y[i]=o.dec*.5*(y[i-N]+y[i-N+1]);for(let i=0;i<y.length;i++)mx=Math.max(mx,Math.abs(y[i]));for(let i=0;i<y.length;i++)y[i]/=mx||1;c=KS[key]={b,fa:sr/(N+.5)}}
+ const x=ctx.createBufferSource(),g=ctx.createGain(),end=t+d;x.buffer=c.b;x.playbackRate.value=f/c.fa;let out=x;
+ for(const[hz,db]of o.eq){const q=ctx.createBiquadFilter();q.type='peaking';q.frequency.value=hz;q.gain.value=db;q.Q.value=1.5;out.connect(q);out=q}
+ const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=o.lp;out.connect(lp);lp.connect(g);g.connect(bus);
+ g.gain.setValueAtTime(o.amp*v,t);g.gain.setTargetAtTime(0,end,.15);x.start(t);x.stop(end+1)}}
+// oscillator voices: p=[harmonic,level,detune], at=attack, tau=natural decay (0 holds)
+function synth(o){return(m,t,d,v)=>{const f=mtof(m),end=t+d,stop=end+o.rel*6,g=ctx.createGain(),lp=ctx.createBiquadFilter(),sum=o.p.reduce((a,x)=>a+x[1],0),peak=o.amp*v/sum;
+ lp.type='lowpass';lp.frequency.value=Math.min(14000,f*o.lp);lp.connect(g);g.connect(bus);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+o.at);if(o.tau)g.gain.setTargetAtTime(0,t+o.at,o.tau);
+ const rel=ctx.createGain();g.disconnect();g.connect(rel);rel.connect(bus);rel.gain.setValueAtTime(1,t);rel.gain.setTargetAtTime(0,Math.max(end,t+o.at),o.rel);
+ let lfo;if(o.vib){const l=ctx.createOscillator();lfo=ctx.createGain();l.frequency.value=5.3;lfo.gain.setValueAtTime(0,t);lfo.gain.linearRampToValueAtTime(f*.007,t+.5);l.connect(lfo);l.start(t);l.stop(stop)}
+ for(const[h,a,det=0]of o.p){const x=ctx.createOscillator(),q=ctx.createGain();x.type=o.w||'sine';x.frequency.value=f*h;x.detune.value=det;q.gain.value=a;lfo&&lfo.connect(x.frequency);x.connect(q);q.connect(lp);x.start(t);x.stop(stop)}}}
+for(const[id,n,lo,hi,c,fn]of[
+['agtr','🪕 Acoustic guitar (steel)',40,64,'#e0a96d',string({k:'ag',a:.5,dec:.996,eq:[[110,5],[220,3],[2500,-3]],lp:4500,amp:.55})],
+['nylon','🪕 Acoustic guitar (nylon)',40,64,'#c98f5a',string({k:'ny',a:.2,dec:.995,eq:[[100,5],[200,4],[400,2]],lp:2600,amp:.6})],
+['epiano','🎹 Electric piano',48,72,'#7fc8ff',synth({p:[[1,1],[2,.25],[4,.08],[7,.03]],at:.005,tau:.9,rel:.12,lp:10,amp:.6})],
+['organ','⛪ Organ',48,72,'#9aa7ff',synth({p:[[.5,.4],[1,1],[2,.6],[3,.35],[4,.2]],at:.02,rel:.05,lp:10,amp:.4})],
+['mbox','🎁 Music box',60,84,'#ffd1ec',synth({p:[[1,1],[3,.25],[5.4,.1]],at:.002,tau:.5,rel:.5,lp:12,amp:.5})],
+['marimba','🪵 Marimba',48,72,'#d98c5f',synth({p:[[1,1],[4,.35],[10,.05]],at:.003,tau:.2,rel:.15,lp:14,amp:.7})],
+['softvln','🎻 Violin (soft)',55,79,'#e0b0ff',synth({w:'triangle',p:[[1,1,-4],[1,1,4],[2,.2]],at:.25,rel:.18,lp:4,vib:1,amp:.4})],
+['pizz','🎻 Violin (plucked)',55,79,'#b36bd6',string({k:'pz',a:.35,dec:.985,eq:[[280,4],[500,4]],lp:3500,amp:.55})],
+['cello','🎻 Cello',36,60,'#a0522d',synth({w:'sawtooth',p:[[1,1,-4],[1,1,4]],at:.12,rel:.15,lp:6,vib:1,amp:.3})],
+['pad','🎼 String section',48,72,'#8fd3c1',synth({w:'sawtooth',p:[[1,1,-12],[1,1,12],[2,.3,5]],at:.25,rel:.35,lp:5,amp:.28})],
+['flute','🪈 Flute',60,84,'#bfe8ff',synth({p:[[1,1],[2,.15],[3,.05]],at:.08,rel:.08,lp:8,vib:1,amp:.35})],
+['upright','🎸 Upright bass',28,52,'#3fae6f',string({k:'ub',a:.12,dec:.996,eq:[[80,4],[160,2]],lp:800,amp:.8})],
+['sbass','🎛 Synth bass',28,52,'#32d0a0',synth({w:'sawtooth',p:[[1,1],[.5,.6]],at:.008,rel:.06,lp:4,amp:.4})]]){
+ I[id]={n,lo,hi,c};IN[id]=fn;RNG[id]=[lo,hi+(hi-lo>24?0:12)]}
 function note(inst,p,w,d,v,vol=1){ac();const q=RNG[inst];if(q){while(p<q[0])p+=12;while(p>q[1])p-=12}const main=bus;if(vol!=1){bus=ctx.createGain();bus.gain.value=vol;bus.connect(main)}try{IN[inst](p,Math.max(w,ctx.currentTime),Math.max(d,.12),v)}finally{bus=main}}
 
 /* ---------- PLAYBACK ---------- */
 function sched(a,b){for(const t of S.tracks){if(t.mute)continue;const c={};
   for(const n of t.notes.filter(n=>n.s>=a&&n.s<b).sort((x,y)=>x.s-y.s||x.p-y.p)){const i=c[n.s]=(c[n.s]??-1)+1;
-   note(t.inst,n.p,t0+(n.s-b0)/bps()+(t.inst=='guitar'?i*.016:0),n.l/bps(),.8+Math.random()*.25,t.vol??1)}}}
+   note(t.inst,n.p,t0+(n.s-b0)/bps()+(['guitar','agtr','nylon'].includes(t.inst)?i*.016:0),n.l/bps(),.8+Math.random()*.25,t.vol??1)}}}
 const loopEnd=()=>Math.max(4,Math.ceil(endB()/4)*4);let LEp=0;
 function tick(){const bp=bps(),now=ctx.currentTime;let lim=b0+(now-t0)*bp+.25*bp;const LE=loopEnd();
  if(S.loop&&lim>=LE){sched(sch,LE);LEp=LE;t0+=(LE-b0)/bp;b0=0;sch=0;lim-=LE;ed.scrollLeft=0}
