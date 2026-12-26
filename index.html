@@ -711,26 +711,37 @@ const half=(d,sr)=>monoWav([Float32Array.from({length:d.length>>1},(_,i)=>(d[2*i
 async function renderNotes(inst,notes){ac();const sr=ctx.sampleRate,end=notes.reduce((a,n)=>Math.max(a,n.s+n.l),0),off=new OfflineAudioContext(1,Math.ceil((end/bps()+2)*sr),sr),keep=[ctx,bus,comp,cv,nb];
  try{ctx=off;graph();for(const n of notes)note(inst,n.p,.05+n.s/bps(),n.l/bps(),.9)}finally{[ctx,bus,comp,cv,nb]=keep}
  return(await off.startRendering()).getChannelData(0)}
-async function saveHum(){const name=prompt('Name this hum',"My hum "+(Object.keys(HM).length+1));if(!name||!G)return;
- const id='h_'+uid(),inst=G.inst,pcm=G.pcm,meta={name:name.trim().slice(0,30),inst,bpm:S.bpm,notes:dn().out,period:dn().L};ghSay('Saving…');
- const job=Prog('Saving hum');
- try{job.set(.1,'Rendering audio…');await paint();const sr=ctx.sampleRate,fin=half(await renderNotes(inst,meta.notes),sr);HM[id]=meta;saveHM();
-  job.set(.3,'Saving on this phone…');MINE['hums/'+id+'-final']=fin;await local('hums/'+id+'-final',fin);
-  if(!await putWav('hums',id,half(pcm,sr),meta,job))return;
-  job.set(.8,'Uploading finished audio…');await(ghQ=ghQ.then(()=>ghWrite(`hums/${id}-final.wav`,fin)));HM[id].gh=true;saveHM();ghSay('Recording and finished audio saved to GitHub ✓');job.done('Saved to GitHub ✓')}
- catch(e){ghQ=Promise.resolve();ghSay('Save problem: '+e.message);job.fail('Save problem: '+e.message)}}
+const findHum=(name,skip)=>Object.keys(HM).find(k=>k!=skip&&HM[k].name.trim().toLowerCase()==name.toLowerCase());
+// asks for a name; a taken name can only be used by replacing that hum
+function askName(){let k=Object.keys(HM).length+1;while(findHum('My hum '+k))k++;let v='My hum '+k;
+ for(;;){v=prompt('Name this hum',v);if(!v||!v.trim())return null;const name=v.trim().slice(0,30),old=findHum(name);
+  if(!old||confirm('"'+HM[old].name+'" already exists. Replace it?'))return{name,old}}}
+function previewHum(name,notes,audio,sr,replacing){return new Promise(res=>{const el=document.createElement('div');el.style.cssText='position:fixed;inset:0;z-index:9000;background:#000c;display:grid;place-items:center;padding:16px';
+ const ps=notes.map(n=>n.p),lo=Math.min(...ps),hi=Math.max(...ps),end=Math.max(...notes.map(n=>n.s+n.l)),h=Math.max(8,hi-lo+1);
+ el.innerHTML=`<div style="background:#1d1f27;color:#fff;border-radius:12px;padding:16px;width:100%;max-width:420px;font:15px system-ui"><h3 style="margin:0 0 8px">${esc(name)}</h3><div>${notes.length} notes · 1 loop</div>
+ <svg viewBox="0 0 100 ${h}" preserveAspectRatio="none" style="display:block;width:100%;height:120px;margin:10px 0;background:#0006;border-radius:8px">${notes.map(n=>`<rect x="${n.s/end*100}" y="${hi-n.p}" width="${Math.max(.8,n.l/end*100-.4)}" height="1" fill="#6c8cff"/>`).join('')}</svg>
+ <div style="display:flex;gap:8px"><button data-v="play">▶ Play</button><button data-v="no" style="margin-left:auto">Cancel</button><button data-v="yes" class="on">${replacing?'Replace':'Save'}</button></div></div>`;
+ el.onclick=e=>{const v=e.target.dataset.v;if(!v)return;if(v=='play')return playBuf(audio,sr);stopPreview();el.remove();res(v=='yes')};document.body.append(el)})}
+let keeping=false;
+async function keepHum(inst,notes,period,rec){if(keeping||!notes.length)return;const a=askName();if(!a)return;keeping=true;let job;
+ try{ac();stop();stopPreview();const sr=ctx.sampleRate,audio=await renderNotes(inst,notes);
+  if(!await previewHum(a.name,notes,audio,sr,a.old))return;
+  job=Prog('Saving hum');job.set(.1,'Saving on this phone…');await paint();
+  const id=a.old||'h_'+uid(),had=a.old&&!HM[id].norec,fin=half(audio,sr),meta={name:a.name,inst,bpm:S.bpm,notes,period,norec:!rec},online=GH.repo&&GH.token;
+  HM[id]=meta;saveHM();MINE['hums/'+id+'-final']=fin;await local('hums/'+id+'-final',fin);
+  if(rec){if(!await putWav('hums',id,rec,meta,job))return}
+  else{if(had){delete MINE['hums/'+id];await local('hums/'+id,null)}if(!online)return job.done('Saved on this phone only ✓')}
+  job.set(.8,'Uploading to GitHub…');await(ghQ=ghQ.then(async()=>{await ghWrite(`hums/${id}-final.wav`,fin);if(!rec){if(had)await ghWrite(`hums/${id}.wav`,null);await ghWrite(`hums/${id}.json`,new TextEncoder().encode(JSON.stringify(meta)))}}));
+  HM[id].gh=true;saveHM();job.done('Saved to My hums and GitHub ✓')}
+ catch(e){ghQ=Promise.resolve();job?job.fail('Save problem: '+e.message):alert('Could not save: '+e.message)}
+ finally{keeping=false}}
+// only the first loop is ever saved
+const firstLoop=ns=>{const c=Math.min(...ns.map(n=>n.c||n.r||0));return ns.filter(n=>(n.c||n.r||0)==c)};
+function saveHum(){if(!G)return;const{out,L}=dn(),sr=ctx.sampleRate;return keepHum(G.inst,firstLoop(out).map(n=>({p:n.p,s:n.s,l:n.l,r:0})),L,G.pcm?half(G.pcm,sr):null)}
 const pickedGroups=()=>[...new Set(picked().map(n=>n.g).filter(Boolean))];
 async function saveFromTimeline(){const g=pickedGroups()[0],t=S.tracks.find(t=>t.notes.some(n=>n.g==g));if(!t)return;
- const all=t.notes.filter(n=>n.g==g),first=Math.min(...all.map(n=>n.c||0)),ns=all.filter(n=>(n.c||0)==first),name=prompt('Name this hum',"My hum "+(Object.keys(HM).length+1));if(!name||!name.trim())return;
- const job=Prog('Saving hum');
- try{job.set(.1,'Rendering audio…');await paint();ac();const a=Math.min(...ns.map(n=>n.s)),id='h_'+uid(),rec=await local('takes/'+g),
-  meta={name:name.trim().slice(0,30),inst:t.inst,bpm:S.bpm,notes:ns.map(n=>({p:n.p,s:n.s-a,l:n.l,r:0})),period:unitOf(all)-(all[0].gap||0),norec:!rec},
-  fin=half(await renderNotes(t.inst,meta.notes),ctx.sampleRate);
-  job.set(.3,'Saving on this phone…');HM[id]=meta;saveHM();MINE['hums/'+id+'-final']=fin;await local('hums/'+id+'-final',fin);
-  if(rec){if(!await putWav('hums',id,rec,meta,job))return}else if(!GH.repo||!GH.token)return job.done('Saved on this phone only ✓');
-  job.set(.8,'Uploading to GitHub…');await(ghQ=ghQ.then(async()=>{await ghWrite(`hums/${id}-final.wav`,fin);if(!rec)await ghWrite(`hums/${id}.json`,new TextEncoder().encode(JSON.stringify(meta)))}));
-  HM[id].gh=true;saveHM();job.done('Saved to My hums and GitHub ✓')}
- catch(e){ghQ=Promise.resolve();job.fail('Save problem: '+e.message)}}
+ const all=t.notes.filter(n=>n.g==g),ns=firstLoop(all),at=Math.min(...ns.map(n=>n.s));
+ return keepHum(t.inst,ns.map(n=>({p:n.p,s:n.s-at,l:n.l,r:0})),unitOf(all)-(all[0].gap||0),await local('takes/'+g))}
 $('#shm').onclick=saveFromTimeline;
 async function hmLoad(){if(!GH.repo)return;try{const list=await ghGet('hums');if(!list&&!await ghGet(''))return;const ids=(list||[]).filter(f=>f.name.endsWith('.json')).map(f=>f.name.slice(0,-5));
  for(const id of ids){const f=await ghGet(`hums/${id}.json`);HM[id]={...JSON.parse(new TextDecoder().decode(unb64(f.content))),gh:true}}
@@ -741,7 +752,7 @@ function humsUI(){const m=$('#rcm');m.hidden=false;
  $('#hq').onclick=()=>m.hidden=true;
  on('p',async k=>{try{ac();stopPreview();const my=pvId;const b=await getWav('hums',k);if(!b)return ghSay('Audio not found.');const a=await decode(b),h=HM[k.replace('-final','')];if(my==pvId)playBuf(a.getChannelData(0),a.sampleRate,k.endsWith('-final')&&h?.notes.some(n=>n.r)?.05+h.period*60/h.bpm:0)}catch(e){ghSay('Could not play: '+e.message)}});
  on('a',id=>{const h=HM[id],inst=I[h.inst]?h.inst:'piano',at=Math.round(pos/S.grid)*S.grid,t={id:uid(),inst,oct:0,mute:false,notes:[]},g=uid();t.notes=h.notes.map(n=>({...n,id:uid(),s:n.s+at,g,gn:h.name,c:n.r||0,per:h.period}));S.tracks.push(t);S.sel=t.id;save();render();m.hidden=true;ed.scrollTop=ed.scrollHeight});
- on('n',id=>{const v=prompt('New name',HM[id].name);if(!v)return;HM[id].name=v.trim().slice(0,30);saveHM();humsUI();const{gh,...meta}=HM[id];
+ on('n',id=>{const v=prompt('New name',HM[id].name);if(!v||!v.trim())return;if(findHum(v.trim().slice(0,30),id))return alert('Another hum already has that name.');HM[id].name=v.trim().slice(0,30);saveHM();humsUI();const{gh,...meta}=HM[id];
   const job=Prog('Renaming hum');if(!GH.token)return job.done('Saved on this phone ✓');job.set(.3,'Updating GitHub…');ghQ=ghQ.then(()=>ghWrite(`hums/${id}.json`,new TextEncoder().encode(JSON.stringify(meta)))).then(()=>job.done('Saved to GitHub ✓')).catch(e=>{ghSay('Rename failed on GitHub: '+e.message);job.fail('GitHub rename failed')})});
  on('d',id=>{if(!confirm('Delete '+HM[id].name+' and its audio?'))return;delete HM[id];saveHM();putWav('hums',id,null);delete MINE['hums/'+id+'-final'];local('hums/'+id+'-final',null);
   if(GH.token){const job=Prog('Removing finished audio');job.set(.3,'Updating GitHub…');ghQ=ghQ.then(()=>ghWrite(`hums/${id}-final.wav`,null)).then(()=>job.done('Removed ✓')).catch(e=>{ghSay('Delete failed on GitHub: '+e.message);job.fail('GitHub delete failed')})}humsUI()})}
