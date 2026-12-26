@@ -470,7 +470,7 @@ function showDlg(){const g=G,dr=g.inst=='drums',{out,L}=dn(),ps=out.map(n=>n.p),
  <div class="r"><button data-o="-1">⏬ Octave</button><button data-s="-1">▼ Lower</button><button data-s="1">▲ Higher</button><button data-o="1">⏫ Octave</button></div></div>`}
  ${dr?'':`<label><input type="checkbox" data-a="fill" ${S.fill?'checked':''}> Fill gaps where I kept humming</label>`}
  <div class="r"><label>Repeat <input type="number" data-a="reps" min="1" max="64" inputmode="numeric" value="${g.reps}" style="width:64px"> times</label>
- <label>Speed <select data-a="spd">${[-8,-6,-4,-3,-2,-1.5,1,1.5,2,3,4,6,8].map(v=>`<option value="${v}" ${sel(v,g.spd)}>${v}×</option>`).join('')}</select></label>
+ <label>Speed × <input type="number" data-a="spd" min="0.1" max="16" step="any" inputmode="decimal" value="${g.spd}" style="width:72px"></label>
  <label>Loop length <select data-a="len">${[[0,'Auto'],[2,'2 beats'],[4,'1 bar'],[8,'2 bars'],[16,'4 bars'],...([0,2,4,8,16].includes(g.len)?[]:[[g.len,+(g.len/4).toFixed(2)+' bars']])].map(([v,l])=>`<option value="${v}" ${sel(v,g.len)}>${l}</option>`).join('')}</select></label></div>
  <div style="color:var(--mu)">Goes on a new track at bar ${Math.floor(off/4)+1}, beat ${Math.floor(off%4)+1} (the playhead) · <span id="bars">${(L*g.reps/4).toFixed(1)}</span> bars</div>
  <div class="r"><button data-a="edit" ${ok?'':'disabled'}>✏️ Edit notes</button></div>
@@ -483,8 +483,8 @@ function applyG(){const{out}=dn(),off=Math.round(pos/S.grid)*S.grid,t={id:uid(),
 $('#dlg').addEventListener('click',e=>{const b=e.target.closest('button');if(!G||!b)return;const d=b.dataset;
  if(d.o){G.oct+=+d.o;showDlg();prev()}else if(d.s){G.steps+=+d.s;showDlg();prev()}
  else if(d.a=='prev')prev();else if(d.a=='edit')editOpen();else if(d.a=='no')closeDlg();else if(d.a=='ok')applyG()});
-$('#dlg').addEventListener('input',e=>{if(!G||e.target.dataset.a!='reps')return;G.reps=clamp(Math.round(+e.target.value)||1,1,64);$('#bars').textContent=(dn().L*G.reps/4).toFixed(1)});
-$('#dlg').addEventListener('change',e=>{if(!G)return;const a=e.target.dataset.a,v=e.target.value;if(a=='reps'){e.target.value=G.reps}else if(G.edited&&(a=='fill'||(a=='inst'&&(v=='drums')!=(G.inst=='drums')))&&!confirm('This rebuilds the notes from your recording and drops your edits. Continue?')){showDlg();return}
+$('#dlg').addEventListener('input',e=>{if(!G)return;if(e.target.dataset.a=='spd'){const v=+e.target.value;if(v>=.1&&v<=16){G.spd=v;$('#bars').textContent=(dn().L*G.reps/4).toFixed(1)}return}if(e.target.dataset.a!='reps')return;G.reps=clamp(Math.round(+e.target.value)||1,1,64);$('#bars').textContent=(dn().L*G.reps/4).toFixed(1)});
+$('#dlg').addEventListener('change',e=>{if(!G)return;const a=e.target.dataset.a,v=e.target.value;if(a=='reps'){e.target.value=G.reps}else if(a=='spd'){e.target.value=G.spd}else if(G.edited&&(a=='fill'||(a=='inst'&&(v=='drums')!=(G.inst=='drums')))&&!confirm('This rebuilds the notes from your recording and drops your edits. Continue?')){showDlg();return}
  if(a=='inst'&&G.edited&&(v=='drums')==(G.inst=='drums')){G.inst=v;showDlg();return}
  if(a=='fill'){S.fill=e.target.checked;save();conv()}else if(a=='inst'){G.inst=v;conv()}else{G[a]=+v;showDlg()}});
 
