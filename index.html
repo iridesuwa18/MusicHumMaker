@@ -38,7 +38,7 @@ button{cursor:pointer}button.on{background:var(--ac);color:#fff}
 #pm{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ac);pointer-events:none}
 #pm:after{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top-color:var(--ac)}
 #ed[data-m=place] .lane,#ed[data-m=del] .lane{touch-action:pan-y}
-#ed[data-m=move] .lane{touch-action:none}
+#ed[data-m=move] .lane{touch-action:pan-x pan-y}
 #ed[data-m=nav] .lane{touch-action:pan-x pan-y}
 #mb{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;min-width:128px}
 #mm{position:fixed;z-index:60;background:var(--p2);border:1px solid var(--ln);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 8px 24px #000a}
@@ -97,7 +97,7 @@ const I={piano:{n:'🎹 Piano',lo:48,hi:72,c:'#5ab0ff'},guitar:{n:'🎸 Electric
 const DR=['Kick','Snare','Hi-hat','Open hat','Tom','Crash','Splash'],DO=[5,6,2,3,4,1,0];
 const uid=()=>Math.random().toString(36).slice(2,8),mtof=m=>440*2**((m-69)/12),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const nm=m=>NM[m%12]+(Math.floor(m/12)-1);
-let ACT=null,prevMode='place',ut=0,mode='place',S,ppb=48,pos=0,playing=false,b0,t0,sch,timer,curTot=0,D=null,D2=0,R_=null;
+let ACT=null,prevMode='move',ut=0,mode='move',S,ppb=48,pos=0,playing=false,b0,t0,sch,timer,curTot=0,D=null,D2=0,R_=null;
 
 function demo(){const T=(inst,notes)=>({id:uid(),inst,oct:0,mute:false,notes:notes.map(([p,s,l])=>({id:uid(),p,s,l}))});
  const dr=[];for(let b=0;b<16;b+=.5)dr.push([2,b,.25]);for(let b=0;b<16;b++)dr.push([b%2?1:0,b,.25]);
@@ -309,7 +309,7 @@ ed.addEventListener('click',e=>{const hd=e.target.closest('.hd');if(!hd)return;c
  if(a=='wipe'){if(!t.notes.length||!confirm('Clear all notes from this track?'))return;t.notes.forEach(n=>SEL.delete(n.id));t.notes=[];save();render();selUI();return}
  if(a=='up'||a=='dn'){const d=a=='up'?1:-1;if(Math.abs(t.oct+d)>2)return;t.oct+=d;t.notes.forEach(n=>n.p+=12*d);const k=t.id+t.inst;if(t.notes.length)VS[k]=Math.max(0,VS[k]-d*SC[S.scale].length*RH(t));else delete VS[k]}
  else if(a=='mute')t.mute=!t.mute;
- else if(a=='del'){if(S.tracks.length<2||(t.notes.length&&!confirm('Delete this track and its notes?')))return;S.tracks=S.tracks.filter(x=>x!==t);S.sel=S.tracks[0].id}
+ else if(a=='del'){if(S.tracks.length<2||!confirm('Delete the '+I[t.inst].n+' track'+(t.notes.length?' and its '+t.notes.length+' notes':'')+'?'))return;S.tracks=S.tracks.filter(x=>x!==t);S.sel=S.tracks[0].id}
  else return;save();render()});
 ed.addEventListener('change',e=>{if(e.target.dataset.a!='inst')return;const t=S.tracks.find(x=>x.id==e.target.closest('.row').dataset.id),was=t.inst=='drums';t.inst=e.target.value;
  if(was!=(t.inst=='drums')){t.notes=[];t.oct=0}save();render()});
@@ -650,7 +650,8 @@ $('#pl').onclick=play;$('#rw').onclick=()=>{pos=0;rebase();ed.scrollLeft=0;mv()}
 $('#ff').onclick=()=>{pos=Math.max(0,...S.tracks.flatMap(t=>t.notes.map(n=>n.s+n.l)));rebase();mv();ed.scrollLeft=Math.max(0,pos*ppb-(ed.clientWidth-HW)/2)};
 $('#add').onclick=()=>{const t={id:uid(),inst:$('#ai').value,oct:0,mute:false,notes:[]};S.tracks.push(t);S.sel=t.id;save();render();ed.scrollTop=ed.scrollHeight};
 $('#lp').onclick=()=>{S.loop=!S.loop;$('#lp').classList.toggle('on',S.loop);save()};
-$('#clr').onclick=()=>{if(S.tracks.some(t=>t.notes.length)&&!confirm('Clear all notes from every track?'))return;stop();S.tracks.forEach(t=>t.notes=[]);pos=0;save();render()};
+$('#clr').onclick=()=>{if((S.tracks.length>1||S.tracks.some(t=>t.notes.length))&&!confirm('Clear everything? This removes all notes and every instrument except the selected one.'))return;
+ stop();const t=cur();t.notes=[];t.mute=false;S.tracks=[t];S.sel=t.id;SEL.clear();pos=0;save();render();selUI()};
 $('#smp').onclick=()=>{if(S.tracks.some(t=>t.notes.length)&&!confirm('Replace your project with the sample song?'))return;stop();S=demo();pos=0;sync();save();render()};
 const ICON={place:'✏️',del:'🧽',move:'✋',sel:'⬚',nav:'↔️'},sh=$('#sh');
 const closeMenu=()=>sh.hidden=true;
@@ -822,7 +823,7 @@ async function timelinesUI(){if(!ghReady())return;const m=$('#rcm'),show=h=>{m.h
 $('#tll').onclick=timelinesUI;
 $('#un').onclick=()=>travel(-1);$('#re2').onclick=()=>travel(1);
 addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.target.matches('input')||!$('#dlg').hidden||!$('#rcm').hidden)return;const k=e.key.toLowerCase();if(k=='z'||k=='y'){e.preventDefault();travel(k=='y'||e.shiftKey?1:-1)}});
-setMode('place');
+setMode('move');
 render();
 histUI();
 ghLoad().then(ciLoad).then(hmLoad);
