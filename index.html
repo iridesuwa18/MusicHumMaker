@@ -218,7 +218,10 @@ function mv(){const x=HW+pos*ppb,ph=$('#ph'),pm=$('#pm');if(ph)ph.style.left=x+'
  if(playing&&Date.now()-ut>2500&&x>ed.scrollLeft+ed.clientWidth-30)ed.scrollLeft=x-HW-60}
 
 /* ---------- RENDER ---------- */
-const opts=s=>Object.entries(I).map(([k,v])=>`<option value="${k}" ${k==s?'selected':''}>${v.n}</option>`).join('');
+// instruments grouped by range, highest first
+const opts=s=>{const mid=v=>(v.lo+v.hi)/2,g={'High – melody':[],'Middle – melody or chords':[],'Low – bass':[],'Rhythm':[]};
+ Object.entries(I).sort((a,b)=>mid(b[1])-mid(a[1])||0).forEach(([k,v])=>g[k=='drums'?'Rhythm':mid(v)>=64?'High – melody':mid(v)<=46?'Low – bass':'Middle – melody or chords'].push(`<option value="${k}" ${k==s?'selected':''}>${v.n}</option>`));
+ return Object.entries(g).filter(([,o])=>o.length).map(([n,o])=>`<optgroup label="${n}">${o.join('')}</optgroup>`).join('')};
 // one band per recording / loop copy; tap its label to select the whole group
 function groupBands(L,t){const G_={};for(const n of t.notes){if(!n.g)continue;const k=n.g+'/'+(n.c||0),b=G_[k]||(G_[k]={g:n.g,c:n.c||0,name:n.gn,a:n.s,z:n.s+n.l});b.a=Math.min(b.a,n.s);b.z=Math.max(b.z,n.s+n.l)}
  for(const b of Object.values(G_)){const d=document.createElement('div'),x=document.createElement('span');d.className='gr'+(b.c%2?' odd':'');d.style.cssText=`left:${b.a*ppb}px;width:${(b.z-b.a)*ppb}px`;const of=Object.values(G_).filter(q=>q.g==b.g).length;x.textContent=b.name+(of>1?' · '+(b.c+1)+'/'+of:'');
